@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Atmaca.GroundStation.Flights;
+using Atmaca.GroundStation.SuccessCriteria;
 using Atmaca.GroundStation.TestSessions;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp.Domain.Repositories;
@@ -17,17 +18,20 @@ public class DashboardAppService : GroundStationAppService, IDashboardAppService
     private readonly IRepository<Flight, Guid> _flightRepository;
     private readonly IRepository<TestSession, Guid> _testSessionRepository;
     private readonly FlightListQuery _flightListQuery;
+    private readonly SuccessCriteriaQuery _successCriteriaQuery;
 
     public DashboardAppService(
         IRepository<FlightLog, Guid> flightLogRepository,
         IRepository<Flight, Guid> flightRepository,
         IRepository<TestSession, Guid> testSessionRepository,
-        FlightListQuery flightListQuery)
+        FlightListQuery flightListQuery,
+        SuccessCriteriaQuery successCriteriaQuery)
     {
         _flightLogRepository = flightLogRepository;
         _flightRepository = flightRepository;
         _testSessionRepository = testSessionRepository;
         _flightListQuery = flightListQuery;
+        _successCriteriaQuery = successCriteriaQuery;
     }
 
     public async Task<DashboardDto> GetAsync()
@@ -52,6 +56,8 @@ public class DashboardAppService : GroundStationAppService, IDashboardAppService
             .Select(s => new NextSessionDto { Id = s.Id, Name = s.Name, Date = s.Date, Field = s.Field }));
 
         var (_, recentFlights) = await _flightListQuery.GetPageAsync(new GetFlightListInput(), 0, RecentFlightCount);
+        var criteria = await _successCriteriaQuery.EvaluateAsync();
+        var mandatory = criteria.Where(c => c.Criterion.Mandatory).ToList();
 
         return new DashboardDto
         {
@@ -60,7 +66,22 @@ public class DashboardAppService : GroundStationAppService, IDashboardAppService
             TotalFlightTime = durations.Aggregate(TimeSpan.Zero, (sum, d) => sum + d),
             CompletedSessionCount = await AsyncExecuter.CountAsync(sessions.Where(s => s.Status == TestSessionStatus.Completed)),
             NextSession = nextSession,
-            RecentFlights = recentFlights
+            RecentFlights = recentFlights,
+            Criteria = criteria.Select(c => new CriterionStatusDto
+            {
+                Id = c.Criterion.Id,
+                Title = c.Criterion.Title,
+                Target = c.Criterion.Target,
+                Mandatory = c.Criterion.Mandatory,
+                Evaluation = c.Criterion.Evaluation,
+                State = c.State,
+                Summary = c.Summary,
+                EvidenceFlightNumber = c.EvidenceFlightNumber,
+                EvidenceSessionId = c.EvidenceSessionId
+            }).ToList(),
+            MandatoryPassed = mandatory.Count(c => c.State == CriterionState.Pass),
+            MandatoryTotal = mandatory.Count,
+            MandatoryNotPassed = mandatory.Where(c => c.State != CriterionState.Pass).Select(c => c.Criterion.Id).ToList()
         };
     }
 }

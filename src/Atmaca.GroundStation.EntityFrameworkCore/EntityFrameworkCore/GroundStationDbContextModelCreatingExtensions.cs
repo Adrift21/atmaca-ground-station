@@ -105,10 +105,26 @@ public static class GroundStationDbContextModelCreatingExtensions
             b.ConfigureByConvention();
             b.Property(x => x.Name).IsRequired().HasMaxLength(TestSessionConsts.MaxNameLength);
             b.Property(x => x.Field).IsRequired().HasMaxLength(TestSessionConsts.MaxFieldLength);
-            b.Property(x => x.Objectives).HasMaxLength(TestSessionConsts.MaxObjectivesLength);
             b.Property(x => x.Observer).HasMaxLength(TestSessionConsts.MaxObserverLength);
+            b.Property(x => x.Recorder).HasMaxLength(TestSessionConsts.MaxRecorderLength);
+            b.Property(x => x.CancelReason).HasMaxLength(TestSessionConsts.MaxCancelReasonLength);
             b.Property(x => x.Notes).HasMaxLength(TestSessionConsts.MaxNotesLength);
+            b.Ignore(x => x.IsWindAboveLimit);
             b.HasIndex(x => x.Date);
+            b.HasMany(x => x.Objectives).WithOne().HasForeignKey(x => x.TestSessionId).IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TestObjective>(b =>
+        {
+            b.ToTable(Table("TestObjectives"), GroundStationConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.CriterionId).HasMaxLength(TestSessionConsts.MaxCriterionIdLength);
+            b.Property(x => x.Description).IsRequired().HasMaxLength(TestSessionConsts.MaxObjectiveLength);
+            b.Ignore(x => x.Label);
+            b.HasIndex(x => new { x.TestSessionId, x.Position });
+            // The evidence flight may be deleted with its log; the objective then has no evidence.
+            b.HasOne<Flight>().WithMany().HasForeignKey(x => x.EvidenceFlightId).OnDelete(DeleteBehavior.SetNull);
         });
     }
 

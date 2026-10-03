@@ -133,6 +133,27 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   CLI'a yapıştırılır, `logic`/`get` ile geri okunur. Golden script'ler INAV 9.1.0 SITL'de hatasız kabul edildi
   (kaydet + yeniden başlat dahil). Uçuş davranışı yine de pervanesiz tezgâh testinde doğrulanmalı (NFR-R7).
 
+## Test oturumları ve başarı kriterleri (UC-22, Tablo 1)
+- **Test Sessions** → “+ New session”: ad, tarih ve saat aralığı, saha, gözlemci, kayıtçı, rüzgâr/hamle, sıcaklık,
+  kontrol listesi (geçen / kontrol edilen madde) ve hedefler. Hedef ya bir başarı kriteridir (SC-x, metni kriterin
+  hedefiyle dolar) ya da serbest görevdir. Oturum “Planned” olarak kaydedilir.
+- Oturum sayfası (`/test-sessions/{id}`): koşullar, kişiler (pilotlar bağlı uçuşlardan gelir), hedefler, bağlı uçuşlar,
+  notlar. Uçuş bağlama başka oturumdaki uçuşu taşır; “Upload log” yükleme penceresini bu oturum seçili açar. Her hedef
+  Passed/Failed işaretlenir, isteğe bağlı olarak oturumun bir uçuşu kanıt gösterilir.
+- **Complete session** yalnız açık hedef kalmadıysa çalışır. Tamamlanınca hedef listesi sabitlenir; sonuçlar
+  Passed ↔ Failed düzeltilebilir ama Open'a dönmez. **Cancel session** bir gerekçe ister; iptal edilen oturuma uçuş
+  bağlanmaz, yüklenmez, sonuç girilmez.
+- Ortalama rüzgâr 15 km/h'i geçerse (RAD 1.3) oturum işaretlenir ve uçuşları dashboard kriterlerine sayılmaz (22.0.E1).
+- **Dashboard**: zorunlu kriterlerden kaçının geçtiği ve her kriterin son değeri. SC-2…SC-6, SC-8, SC-9 analiz edilmiş
+  uçuşlardan hesaplanır: N deneme isteyen kriterde son N deneme sayılır (yeterince geçtiyse Pass, artık
+  yetişemiyorsa Fail, yoksa Open). SC-1, SC-7, SC-10, SC-11 logda görünmez; tamamlanmış bir oturumda o kriteri
+  adlandıran son hedefin sonucundan alınır. Satıra tıklamak kanıt uçuşunu veya oturumu açar (NFR-U5).
+  Kurallar: `Domain/SuccessCriteria/SuccessCriterionEvaluator.cs`, katalog: `Domain.Shared/SuccessCriteria/SuccessCriterion.cs`.
+- SC-9 için yükleme sonrası analiz süresi (decode + analiz) loga kaydedilir; bu adımdan önce analiz edilen loglarda
+  süre yoktur ve log yeniden analiz edilince ölçülür.
+- RAD'den sapmalar (pilotların uçuşlardan alınması, açık “Complete”, deneme tanımları vb.): `docs/rad-deviations.md`
+  T1–T9, D1–D9.
+
 ## Hesaplar, roller, pilotlar
 - İki rol: **Administrator** (ABP'nin `admin` rolü, tüm izinler) ve **Analyst** (uçuşlar, analiz, oturumlar, dışa aktarma;
   parametre setleri salt okunur). İzinler `Domain.Shared/Permissions/GroundStationPermissions.cs` içinde.

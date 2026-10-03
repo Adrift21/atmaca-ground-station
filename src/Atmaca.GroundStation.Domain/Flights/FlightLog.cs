@@ -37,6 +37,9 @@ public class FlightLog : AuditedAggregateRoot<Guid>
 
     public double? FramesLostPercent { get; private set; }
 
+    /// <summary>Time of the last successful analysis, from the start of decoding to the stored metrics (SC-9, NFR-P5).</summary>
+    public TimeSpan? AnalysisDuration { get; private set; }
+
     public Guid DroneId { get; private set; }
 
     public Guid? PilotId { get; private set; }
@@ -112,13 +115,15 @@ public class FlightLog : AuditedAggregateRoot<Guid>
     /// <summary>
     /// Metrics computed. A warning (frames lost, unknown firmware) leads to AnalyzedWithWarnings.
     /// </summary>
-    public void CompleteAnalysis(string? warning = null)
+    /// <param name="duration">From the start of decoding to the end of the analysis (SC-9).</param>
+    public void CompleteAnalysis(string? warning = null, TimeSpan? duration = null)
     {
         var target = warning == null ? FlightLogStatus.Analyzed : FlightLogStatus.AnalyzedWithWarnings;
         EnsureStatus(target, FlightLogStatus.Analysing);
 
         Status = target;
         StatusMessage = TruncateMessage(warning);
+        AnalysisDuration = duration;
     }
 
     /// <summary>

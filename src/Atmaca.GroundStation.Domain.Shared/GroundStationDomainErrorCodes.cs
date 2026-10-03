@@ -45,4 +45,25 @@ public static class GroundStationDomainErrorCodes
 
     /// <summary>UC-24 exception 24.0.E2.</summary>
     public const string ScriptNotEnoughSlots = "GroundStation:Script:NotEnoughSlots";
+
+    /// <summary>Completing or cancelling is only possible for a planned session (UC-22).</summary>
+    public const string TestSessionNotPlanned = "GroundStation:TestSession:NotPlanned";
+
+    /// <summary>UC-22 step 8: every objective is marked before the session is completed.</summary>
+    public const string TestSessionObjectivesOpen = "GroundStation:TestSession:ObjectivesOpen";
+
+    /// <summary>The evidence of an objective must be a flight of the session.</summary>
+    public const string TestSessionFlightNotLinked = "GroundStation:TestSession:FlightNotLinked";
+
+    public const string TestSessionTimes = "GroundStation:TestSession:Times";
+
+    public const string TestSessionCancelled = "GroundStation:TestSession:Cancelled";
+
+    /// <summary>The objectives of a completed or cancelled session are fixed; only their results can be corrected.</summary>
+    public const string TestSessionObjectivesLocked = "GroundStation:TestSession:ObjectivesLocked";
+
+    /// <summary>A result of a completed session can be corrected, but not reset to open.</summary>
+    public const string TestSessionResultRequired = "GroundStation:TestSession:ResultRequired";
+
+    public const string TestSessionChecklist = "GroundStation:TestSession:Checklist";
 }

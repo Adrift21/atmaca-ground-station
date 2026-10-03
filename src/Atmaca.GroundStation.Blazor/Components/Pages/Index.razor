@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inherits GroundStationPageBase
 @using Atmaca.GroundStation.Dashboard
+@using Atmaca.GroundStation.SuccessCriteria
 @inject IDashboardAppService DashboardAppService
 
 @if (Model != null)
@@ -19,8 +20,8 @@
         </div>
         <div class="gs-card gs-kpi">
             <div class="gs-kpi-label">@L["Dashboard:CriteriaPassed"]</div>
-            <div class="gs-kpi-value gs-muted">–</div>
-            <div class="gs-hint">@L["ComingInStep", 7]</div>
+            <div class="gs-kpi-value">@Model.MandatoryPassed / @Model.MandatoryTotal</div>
+            <div class="gs-hint">@(Model.MandatoryNotPassed.Count == 0 ? L["Dashboard:AllCriteriaPassed"] : L["Dashboard:CriteriaNotPassed", string.Join(", ", Model.MandatoryNotPassed)])</div>
         </div>
         <div class="gs-card gs-kpi">
             <div class="gs-kpi-label">@L["Dashboard:NextSession"]</div>
@@ -38,9 +39,52 @@
     </div>
 
     <div class="gs-grid gs-grid-dashboard">
-        <div class="gs-card">
-            <h3>@L["Dashboard:SuccessCriteria"]</h3>
-            <p class="gs-muted">@L["ComingInStep", 7]</p>
+        <div class="gs-card gs-card-table">
+            <div class="gs-card-head gs-card-head-pad">
+                <h3>@L["Dashboard:SuccessCriteria"]</h3>
+            </div>
+            <table class="gs-table gs-criteria">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>@L["Dashboard:Criterion"]</th>
+                        <th>@L["Dashboard:LatestValue"]</th>
+                        <th>@L["Dashboard:Status"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var criterion in Model.Criteria)
+                    {
+                        var link = CriterionLink(criterion);
+                        <tr class="@(link == null ? null : "gs-row-link")" title="@criterion.Target" @onclick="() => Open(link)">
+                            <td class="gs-nowrap"><b>@criterion.Id</b></td>
+                            <td>
+                                @criterion.Title
+                                @if (!criterion.Mandatory)
+                                {
+                                    <span class="gs-hint"> · @L["Dashboard:Desirable"]</span>
+                                }
+                                @if (criterion.Evaluation == CriterionEvaluation.Assessed)
+                                {
+                                    <div class="gs-hint">@L["Dashboard:Assessed"]</div>
+                                }
+                            </td>
+                            <td>
+                                @if (link == null)
+                                {
+                                    <span class="gs-muted">@criterion.Summary</span>
+                                }
+                                else
+                                {
+                                    <a href="@link" @onclick:stopPropagation="true">@criterion.Summary</a>
+                                }
+                            </td>
+                            <td><span class="gs-tag @StateCss(criterion.State)">@L[$"Enum:CriterionState.{criterion.State}"].Value.ToUpperInvariant()</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p class="gs-hint gs-card-foot">@L["Dashboard:CriteriaHint"]</p>
         </div>
 
         <div class="gs-card">
@@ -111,4 +155,25 @@
     {
         NavigationManager.NavigateTo($"/flights/{number}");
     }
+
+    /// <summary>The flight or session that shows the latest value (NFR-U5: one click from the dashboard).</summary>
+    private static string? CriterionLink(CriterionStatusDto criterion) =>
+        criterion.EvidenceFlightNumber != null ? $"/flights/{criterion.EvidenceFlightNumber}"
+        : criterion.EvidenceSessionId != null ? $"/test-sessions/{criterion.EvidenceSessionId}"
+        : null;
+
+    private void Open(string? link)
+    {
+        if (link != null)
+        {
+            NavigationManager.NavigateTo(link);
+        }
+    }
+
+    private static string StateCss(CriterionState state) => state switch
+    {
+        CriterionState.Pass => "ok",
+        CriterionState.Fail => "bad",
+        _ => "warn"
+    };
 }

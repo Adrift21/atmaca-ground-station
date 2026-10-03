@@ -1,0 +1,377 @@
+@page "/test-sessions/{Id:guid}"
+@attribute [Authorize(GroundStationPermissions.TestSessions.Default)]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.TestSessions
+@inject ITestSessionAppService TestSessionAppService
+
+@* Test session (UC-22, mock-up "Test session"). *@
+
+@if (Session == null)
+{
+    <div class="gs-card gs-muted">…</div>
+}
+else
+{
+    <div class="gs-editor-head">
+        <div class="gs-editor-title">
+            <h2>@Session.Name</h2>
+            <div class="gs-editor-sub">
+                <span class="gs-tag @TestSessionList.StatusCss(Session.Status)">@L[$"Enum:TestSessionStatus.{Session.Status}"]</span>
+                <span class="gs-muted">@GsFormat.DateTime(Local(Session.Date)) · @Session.Field</span>
+            </div>
+        </div>
+        <div class="gs-editor-actions">
+            @if (CanManage)
+            {
+                <button type="button" class="gs-btn" @onclick="() => FormOpen = true">@L["TestSession:Edit"]</button>
+            }
+            @if (CanManage && Session.Status == TestSessionStatus.Planned)
+            {
+                <button type="button" class="gs-btn" @onclick="OpenCancel">@L["TestSession:Cancel"]</button>
+                <button type="button" class="gs-btn gs-btn-primary" disabled="@Busy" @onclick="CompleteAsync">@L["TestSession:Complete"]</button>
+            }
+            <button type="button" class="gs-btn" disabled title="@L["ComingInStep", 9]">@L["TestSession:Export"]</button>
+            <a href="/test-sessions" class="gs-btn">@L["TestSession:Back"]</a>
+        </div>
+    </div>
+
+    <FormErrors Errors="Errors" />
+    @if (Session.WindAboveLimit)
+    {
+        <div class="gs-result warn gs-mb">@L["TestSession:WindFlag", N(Session.WindSpeed), N(Session.WindLimit)]</div>
+    }
+    @if (Session.Status == TestSessionStatus.Cancelled)
+    {
+        <div class="gs-result gs-mb">@L["TestSession:Cancelled", Session.CancelReason ?? "–"]</div>
+    }
+
+    <div class="gs-session-layout">
+        <div class="gs-session-side">
+            <div class="gs-card">
+                <h3>@L["TestSession:Conditions"]</h3>
+                <table class="gs-kv">
+                    <tr><td>@L["TestSession:Date"]</td><td>@TimeRange</td></tr>
+                    <tr><td>@L["TestSession:Field"]</td><td>@Session.Field</td></tr>
+                    <tr><td>@L["TestSession:Wind"]</td><td>@Wind</td></tr>
+                    <tr><td>@L["TestSession:Temperature"]</td><td>@(Session.Temperature == null ? "–" : $"{N(Session.Temperature)} °C")</td></tr>
+                </table>
+            </div>
+            <div class="gs-card">
+                <h3>@L["TestSession:People"]</h3>
+                <table class="gs-kv">
+                    <tr><td>@L["TestSession:Pilots"]</td><td>@(Session.Pilots.Count == 0 ? "–" : string.Join(", ", Session.Pilots)) <span class="gs-hint">· @L["TestSession:PilotsHint"]</span></td></tr>
+                    <tr><td>@L["TestSession:Observer"]</td><td>@(Session.Observer ?? "–")</td></tr>
+                    <tr><td>@L["TestSession:Recorder"]</td><td>@(Session.Recorder ?? "–")</td></tr>
+                    <tr><td>@L["TestSession:Checklist"]</td><td>@(Session.ChecklistTotal == null ? "–" : $"{Session.ChecklistPassed} / {Session.ChecklistTotal}")</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="gs-session-main">
+            <div class="gs-card">
+                <h3>@L["TestSession:Objectives"]</h3>
+                @if (Session.Objectives.Count == 0)
+                {
+                    <div class="gs-muted">@L["TestSession:NoObjectives"]</div>
+                }
+                @foreach (var objective in Session.Objectives)
+                {
+                    <div class="gs-objective">
+                        <span class="gs-objective-mark @ResultCss(objective.Result)">@ResultMark(objective.Result)</span>
+                        <div class="gs-objective-text">
+                            @if (objective.CriterionId != null)
+                            {
+                                <b>@objective.CriterionId</b>
+                            }
+                            @objective.Description
+                            @if (objective.CriterionTitle != null)
+                            {
+                                <div class="gs-hint">@objective.CriterionTitle</div>
+                            }
+                        </div>
+                        @if (CanMark)
+                        {
+                            <div class="gs-objective-edit">
+                                <select class="gs-input" aria-label="@L["Flights:Result"]" value="@objective.Result"
+                                        @onchange="e => MarkAsync(objective, Enum.Parse<TestObjectiveResult>(e.Value!.ToString()!), objective.EvidenceFlightId)">
+                                    @* A completed session judged every objective: a result can be corrected but not reopened. *@
+                                    @foreach (var result in Enum.GetValues<TestObjectiveResult>()
+                                                  .Where(r => r != TestObjectiveResult.Open || Session.Status == TestSessionStatus.Planned))
+                                    {
+                                        <option value="@result">@L[$"Enum:TestObjectiveResult.{result}"]</option>
+                                    }
+                                </select>
+                                <select class="gs-input" aria-label="@L["TestSession:Evidence"]" value="@(objective.EvidenceFlightId?.ToString() ?? "")"
+                                        @onchange="e => MarkAsync(objective, objective.Result, Guid.TryParse(e.Value?.ToString(), out var id) ? id : null)">
+                                    <option value="">@L["TestSession:NoEvidence"]</option>
+                                    @foreach (var flight in Session.Flights)
+                                    {
+                                        <option value="@flight.Id">#@flight.Number</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="gs-objective-result">
+                                @L[$"Enum:TestObjectiveResult.{objective.Result}"]
+                                @if (objective.EvidenceFlightNumber != null)
+                                {
+                                    <a href="@($"/flights/{objective.EvidenceFlightNumber}")"> (#@objective.EvidenceFlightNumber)</a>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="gs-card gs-card-table">
+                <div class="gs-card-head gs-card-head-pad">
+                    <h3>@L["TestSession:LinkedFlights"]</h3>
+                    @if (CanLink)
+                    {
+                        <div class="gs-actions-inline">
+                            <button type="button" class="gs-btn gs-btn-sm" @onclick="OpenLinkAsync">@L["TestSession:LinkFlight"]</button>
+                            @if (CanUpload)
+                            {
+                                <button type="button" class="gs-btn gs-btn-sm" @onclick="() => UploadOpen = true">@L["TestSession:UploadLog"]</button>
+                            }
+                        </div>
+                    }
+                </div>
+                <table class="gs-table">
+                    <thead>
+                        <tr>
+                            <th>@L["Flights:Flight"]</th>
+                            <th>@L["Flights:Pilot"]</th>
+                            <th>@L["Flights:Duration"]</th>
+                            <th>@L["TestSession:Notes"]</th>
+                            <th>@L["Flights:Result"]</th>
+                            @if (CanLink)
+                            {
+                                <th></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Session.Flights.Count == 0)
+                        {
+                            <tr><td colspan="6" class="gs-muted">@L["TestSession:NoFlights"]</td></tr>
+                        }
+                        @foreach (var flight in Session.Flights)
+                        {
+                            <tr>
+                                <td><a href="@($"/flights/{flight.Number}")"><b>#@flight.Number</b></a> <span class="gs-hint">@GsFormat.DateTime(Local(flight.StartTime))</span></td>
+                                <td><PilotName Name="@flight.PilotName" Type="@flight.PilotType" /></td>
+                                <td>@GsFormat.Duration(flight.Duration)</td>
+                                <td class="gs-note" title="@flight.Notes">@(flight.Notes ?? "–")</td>
+                                <td><ResultTag Result="@flight.OverallResult" /></td>
+                                @if (CanLink)
+                                {
+                                    <td><button type="button" class="gs-btn gs-btn-sm" @onclick="() => UnlinkAsync(flight)">@L["TestSession:Unlink"]</button></td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="gs-card">
+                <h3>@L["TestSession:Notes"]</h3>
+                <div class="gs-pre">@(Session.Notes ?? "–")</div>
+            </div>
+        </div>
+    </div>
+}
+
+<TestSessionForm Visible="FormOpen" Session="Session" OnClosed="OnFormClosed" />
+<UploadLogDialog Visible="UploadOpen" TestSessionId="Id" OnClosed="OnUploadClosedAsync" />
+
+<GsModal Visible="@CancelOpen" Title="@L["TestSession:CancelTitle", Session?.Name ?? ""]">
+    <FormErrors Errors="CancelErrors" />
+    <div class="gs-field">
+        <label for="cancel-reason">@L["TestSession:CancelReason"] <span class="gs-hint">· @L["TestSession:CancelReasonHint"]</span></label>
+        <input id="cancel-reason" class="gs-input" maxlength="@TestSessionConsts.MaxCancelReasonLength" @bind="CancelReason" />
+    </div>
+    <div class="gs-modal-actions">
+        <button type="button" class="gs-btn" @onclick="() => CancelOpen = false">@L["Cancel"]</button>
+        <button type="button" class="gs-btn gs-btn-danger" disabled="@(string.IsNullOrWhiteSpace(CancelReason) || Busy)" @onclick="CancelSessionAsync">@L["TestSession:Cancel"]</button>
+    </div>
+</GsModal>
+
+<GsModal Visible="@LinkOpen" Title="@L["TestSession:LinkTitle", Session?.Name ?? ""]" Wide="true">
+    @if (Linkable.Count == 0)
+    {
+        <div class="gs-muted">@L["TestSession:NoLinkable"]</div>
+    }
+    else
+    {
+        <div class="gs-scroll">
+            <table class="gs-table">
+                <tbody>
+                    @foreach (var flight in Linkable)
+                    {
+                        <tr>
+                            <td><b>#@flight.Number</b></td>
+                            <td class="gs-nowrap">@GsFormat.DateTime(Local(flight.StartTime))</td>
+                            <td>@(flight.PilotName ?? "–")</td>
+                            <td>@GsFormat.Duration(flight.Duration)</td>
+                            <td class="gs-muted">@(flight.CurrentSessionName == null ? null : L["TestSession:InSession", flight.CurrentSessionName].Value)</td>
+                            <td><button type="button" class="gs-btn gs-btn-sm gs-btn-primary" disabled="@Busy" @onclick="() => LinkAsync(flight)">@L["TestSession:Link"]</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <div class="gs-modal-actions">
+        <button type="button" class="gs-btn" @onclick="() => LinkOpen = false">@L["SuggestK:Close"]</button>
+    </div>
+</GsModal>
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private TestSessionDto? Session { get; set; }
+    private bool CanManage { get; set; }
+    private bool CanUpload { get; set; }
+    private bool Busy { get; set; }
+    private bool FormOpen { get; set; }
+    private bool UploadOpen { get; set; }
+    private bool CancelOpen { get; set; }
+    private bool LinkOpen { get; set; }
+    private string? CancelReason { get; set; }
+    private IReadOnlyList<string> Errors { get; set; } = [];
+    private IReadOnlyList<string> CancelErrors { get; set; } = [];
+    private IReadOnlyList<LinkableFlightDto> Linkable { get; set; } = [];
+
+    private bool CanMark => CanManage && Session!.Status != TestSessionStatus.Cancelled;
+    private bool CanLink => CanManage && Session!.Status != TestSessionStatus.Cancelled;
+
+    private string TimeRange => Session!.EndTime == null
+        ? GsFormat.DateTime(Local(Session.Date))
+        : $"{GsFormat.DateTime(Local(Session.Date))}–{Local(Session.EndTime.Value):HH:mm}";
+
+    private string Wind => Session!.WindSpeed == null
+        ? "–"
+        : Session.WindGust == null
+            ? $"{N(Session.WindSpeed)} km/h"
+            : $"{N(Session.WindSpeed)} km/h, {L["TestSession:Gusts"].Value.ToLowerInvariant()} {N(Session.WindGust)} km/h";
+
+    protected override async Task OnInitializedAsync()
+    {
+        CanManage = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.TestSessions.Manage);
+        CanUpload = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.Flights.Upload);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session?.Id != Id)
+        {
+            Session = null;
+            Session = await TestSessionAppService.GetAsync(Id);
+            SetPageHeader(L["TestSession:Title"], $"{L["Menu:TestSessions"]} › {Session.Name}");
+        }
+    }
+
+    private async Task MarkAsync(TestObjectiveDto objective, TestObjectiveResult result, Guid? evidence)
+    {
+        TestSessionDto? updated = null;
+        Errors = await SubmitAsync(async () => updated = await TestSessionAppService.MarkObjectiveAsync(Id, objective.Id,
+            new MarkTestObjectiveDto { Result = result, EvidenceFlightId = evidence }));
+        Session = updated ?? await TestSessionAppService.GetAsync(Id);
+    }
+
+    private async Task CompleteAsync()
+    {
+        Busy = true;
+        TestSessionDto? updated = null;
+        Errors = await SubmitAsync(async () => updated = await TestSessionAppService.CompleteAsync(Id));
+        Session = updated ?? Session;
+        Busy = false;
+    }
+
+    private void OpenCancel()
+    {
+        CancelReason = null;
+        CancelErrors = [];
+        CancelOpen = true;
+    }
+
+    private async Task CancelSessionAsync()
+    {
+        Busy = true;
+        TestSessionDto? updated = null;
+        CancelErrors = await SubmitAsync(async () => updated = await TestSessionAppService.CancelAsync(Id,
+            new CancelTestSessionDto { Reason = CancelReason! }));
+        Busy = false;
+        if (updated != null)
+        {
+            Session = updated;
+            CancelOpen = false;
+        }
+    }
+
+    private async Task OpenLinkAsync()
+    {
+        Linkable = await TestSessionAppService.GetLinkableFlightsAsync(Id);
+        LinkOpen = true;
+    }
+
+    private async Task LinkAsync(LinkableFlightDto flight)
+    {
+        Busy = true;
+        TestSessionDto? updated = null;
+        Errors = await SubmitAsync(async () => updated = await TestSessionAppService.LinkFlightAsync(Id, flight.Id));
+        Busy = false;
+        if (updated != null)
+        {
+            Session = updated;
+            LinkOpen = false;
+        }
+    }
+
+    private async Task UnlinkAsync(SessionFlightDto flight)
+    {
+        TestSessionDto? updated = null;
+        Errors = await SubmitAsync(async () => updated = await TestSessionAppService.UnlinkFlightAsync(Id, flight.Id));
+        Session = updated ?? Session;
+    }
+
+    private void OnFormClosed(TestSessionDto? saved)
+    {
+        FormOpen = false;
+        if (saved != null)
+        {
+            Session = saved;
+            Errors = [];
+        }
+    }
+
+    private async Task OnUploadClosedAsync(bool stored)
+    {
+        UploadOpen = false;
+        if (stored)
+        {
+            Session = await TestSessionAppService.GetAsync(Id);
+        }
+    }
+
+    private static string ResultCss(TestObjectiveResult result) => result switch
+    {
+        TestObjectiveResult.Passed => "ok",
+        TestObjectiveResult.Failed => "bad",
+        _ => "open"
+    };
+
+    private static string ResultMark(TestObjectiveResult result) => result switch
+    {
+        TestObjectiveResult.Passed => "✔",
+        TestObjectiveResult.Failed => "✘",
+        _ => "○"
+    };
+
+    private static string N(double? value) =>
+        value?.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) ?? "–";
+}

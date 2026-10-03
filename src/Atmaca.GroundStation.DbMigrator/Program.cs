@@ -1,4 +1,6 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.IO;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -21,7 +23,7 @@ class Program
                 .MinimumLevel.Override("Atmaca.GroundStation", LogEventLevel.Information)
 #endif
                 .Enrich.FromLogContext()
-            .WriteTo.Async(c => c.File("Logs/logs.txt"))
+            .WriteTo.Async(c => c.File(Path.Combine(AppContext.BaseDirectory, "Logs", "logs.txt")))
             .WriteTo.Async(c => c.Console())
             .CreateLogger();
 
@@ -30,6 +32,9 @@ class Program
 
     public static IHostBuilder CreateHostBuilder(string[] args) =>
         Host.CreateDefaultBuilder(args)
+            // appsettings*.json are copied to the output, so the migrator works from any directory
+            // (e.g. `dotnet run --project src/Atmaca.GroundStation.DbMigrator` from the solution root).
+            .UseContentRoot(AppContext.BaseDirectory)
             .AddAppSettingsSecretsJson()
             .ConfigureLogging((context, logging) => logging.ClearProviders())
             .ConfigureServices((hostContext, services) =>

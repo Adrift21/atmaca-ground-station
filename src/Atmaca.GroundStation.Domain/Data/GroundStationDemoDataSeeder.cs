@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using Atmaca.GroundStation.Identity;
 using Atmaca.GroundStation.Metrics;
 using Atmaca.GroundStation.ParameterSets;
 using Atmaca.GroundStation.Pilots;
+using Atmaca.GroundStation.SuccessCriteria;
 using Atmaca.GroundStation.TestSessions;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
@@ -137,28 +139,34 @@ public class GroundStationDemoDataSeeder : ITransientDependency
 
         await _pilotRepository.InsertManyAsync([kaan, elif, umut, ali, erased]);
 
-        /* Test sessions (mock-up "Test Sessions") */
+        /* Test sessions (mock-up "Test Sessions"); stored after the flights, whose ids the objectives refer to */
 
-        var firstHover = Session("First hover", Tr(2026, 11, 10, 15, 30), "North field", "SC-2", 4, 14);
-        var weatherCheck = Session("Weather check", Tr(2026, 11, 13, 10, 0), "North field", null, 28, 9)
-            .SetNotes("Cancelled: wind 28 km/h, above the 15 km/h test limit.");
-        var failsafeTrials = Session("Failsafe trials", Tr(2026, 11, 15, 11, 15), "North field", "SC-4", 6, 13);
-        var batteryRth1 = Session("Battery RTH #1", Tr(2026, 11, 22, 14, 15), "North field", "SC-5", 7, 9);
-        var posHold2 = Session("PosHold tuning #2", Tr(2026, 11, 28, 10, 15), "North field", "SC-2", 9, 11)
+        var firstHover = Session("First hover", Tr(2026, 11, 10, 15, 30), Tr(2026, 11, 10, 16, 30), "North field",
+                4, 7, 14, (12, 12),
+            (null, "First hover in Easy mode, at least 30 s with centred sticks"));
+        var weatherCheck = Session("Weather check", Tr(2026, 11, 13, 10, 0), null, "North field", 28, 41, 9, null,
+            (SuccessCriteriaCatalog.PositionHold.Id, "Second hover for SC-2"));
+        var failsafeTrials = Session("Failsafe trials", Tr(2026, 11, 15, 11, 15), Tr(2026, 11, 15, 12, 45), "North field",
+                6, 10, 13, (12, 12),
+                (SuccessCriteriaCatalog.FailsafeRth.Id, "RTH ≤ 2 s after the link loss"),
+                (null, "Pilot regains control by moving the sticks when the link returns"));
+        var batteryRth1 = Session("Battery RTH #1", Tr(2026, 11, 22, 14, 15), Tr(2026, 11, 22, 15, 45), "North field",
+                7, 11, 9, (11, 12),
+                (SuccessCriteriaCatalog.BatteryRth.Id, "Trigger within ±50 mAh of T(d), ≥ 20 % left"),
+                (null, "Cross-check the remaining charge with the charger"));
+        var posHold2 = Session("PosHold tuning #2", Tr(2026, 11, 28, 10, 15), Tr(2026, 11, 28, 11, 30), "North field",
+                9, 14, 11, (12, 12),
+                (SuccessCriteriaCatalog.PositionHold.Id, "Position hold drift ≤ 1.5 m RMS"),
+                (null, "Repeat hover with original PID for reference"),
+                (null, "Altitude hold ≤ 1 m RMS"))
             .SetNotes("Comparison #21 vs #22 saved: RMS drift −37 %. Gusts did not exceed the 15 km/h test limit, " +
                       "so the results are comparable with SC-2.");
-        var guestFlights = Session("Guest flights", Tr(2026, 11, 28, 14, 0), "City park meadow", "SC-6, SC-7", 8, 12);
-        var batteryRth2 = Session("Battery RTH #2", Tr(2026, 12, 5, 10, 0), "North field", "SC-5", null, null);
-
-        foreach (var session in new[] { firstHover, failsafeTrials, batteryRth1, posHold2, guestFlights })
-        {
-            session.Complete();
-        }
-
-        weatherCheck.Cancel();
-
-        await _testSessionRepository.InsertManyAsync(
-            [firstHover, weatherCheck, failsafeTrials, batteryRth1, posHold2, guestFlights, batteryRth2]);
+        var guestFlights = Session("Guest flights", Tr(2026, 11, 28, 14, 0), Tr(2026, 11, 28, 15, 30), "City park meadow",
+                8, 12, 12, (14, 14),
+                (SuccessCriteriaCatalog.GuestGeofence.Id, "Fence return ≤ 1 s, overshoot ≤ 15 m, control returned"),
+                (SuccessCriteriaCatalog.GuestProfileLock.Id, "Exhaustive switch test with the guest profile"));
+        var batteryRth2 = Session("Battery RTH #2", Tr(2026, 12, 5, 10, 0), null, "North field", null, null, null, null,
+                (SuccessCriteriaCatalog.BatteryRth.Id, "Second and third battery-return trial at 200 m and 350 m"));
 
         /* Flight logs and flights #16–#23 (mock-up "Flights") */
 
@@ -175,18 +183,20 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         var f17 = NewFlight(log5, drone, 17, 1, Tr(2026, 11, 15, 11, 48), 5 * 60 + 44, 104, 25, 900, FlightResult.Pass, NorthField)
             .LinkPilot(kaan.Id).LinkBattery(b2.Id).LinkTestSession(failsafeTrials.Id).UseParameterSet(ownerV3.Id);
         AddEvents(f17, (0, FlightEventType.Arm, null), (3, FlightEventType.ModeChange, "NORMAL"),
-            (120.0, FlightEventType.LinkLost, null), (120.6, FlightEventType.Failsafe, null),
-            (120.6, FlightEventType.RthStart, "FAILSAFE"), (152, FlightEventType.ModeChange, "NORMAL"),
-            (330, FlightEventType.Landing, null), (344, FlightEventType.Disarm, null));
+            (120.6, FlightEventType.Failsafe, null), (120.6, FlightEventType.RthStart, "FAILSAFE"),
+            (152, FlightEventType.ModeChange, "NORMAL"), (330, FlightEventType.Landing, null),
+            (344, FlightEventType.Disarm, null));
+        AddEventNorthOfHome(f17, 120.0, FlightEventType.LinkLost, 85);
         AddMetrics(f17, (MetricDefinitions.FailsafeResponse, 0.6), (MetricDefinitions.LandingError, 1.8),
             (MetricDefinitions.ReturnCost, 0.88), (MetricDefinitions.ChargeUsed, 900));
 
         var f18 = NewFlight(log5, drone, 18, 2, Tr(2026, 11, 15, 12, 20), 10 * 60 + 2, 262, 30, 1690, FlightResult.Pass, NorthField)
             .LinkPilot(kaan.Id).LinkBattery(b1.Id).LinkTestSession(failsafeTrials.Id).UseParameterSet(ownerV3.Id);
         AddEvents(f18, (0, FlightEventType.Arm, null), (3, FlightEventType.ModeChange, "NORMAL"),
-            (210.0, FlightEventType.LinkLost, null), (210.5, FlightEventType.Failsafe, null),
-            (210.5, FlightEventType.RthStart, "FAILSAFE"), (232, FlightEventType.ModeChange, "NORMAL"),
-            (588, FlightEventType.Landing, null), (602, FlightEventType.Disarm, null));
+            (210.5, FlightEventType.Failsafe, null), (210.5, FlightEventType.RthStart, "FAILSAFE"),
+            (232, FlightEventType.ModeChange, "NORMAL"), (588, FlightEventType.Landing, null),
+            (602, FlightEventType.Disarm, null));
+        AddEventNorthOfHome(f18, 210.0, FlightEventType.LinkLost, 240);
         AddMetrics(f18, (MetricDefinitions.FailsafeResponse, 0.5), (MetricDefinitions.LandingError, 2.2),
             (MetricDefinitions.ReturnCost, 0.85), (MetricDefinitions.ChargeUsed, 1690));
 
@@ -241,6 +251,36 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             (MetricDefinitions.ChargeUsed, 1240));
 
         await _flightLogRepository.InsertManyAsync([log4, log5, log6, log8, log9, log10]);
+
+        /* Results of the sessions (UC-22 step 8) */
+
+        Mark(firstHover, (TestObjectiveResult.Passed, f16));
+        firstHover.Complete();
+        weatherCheck.Cancel("Wind 28 km/h, above the 15 km/h test limit.");
+        Mark(failsafeTrials, (TestObjectiveResult.Passed, f17), (TestObjectiveResult.Passed, f18));
+        failsafeTrials.Complete();
+        Mark(batteryRth1, (TestObjectiveResult.Passed, f20), (TestObjectiveResult.Passed, f20));
+        batteryRth1.SetNotes("Flight #19 ended with a propeller strike after a hard landing; the log is incomplete.");
+        batteryRth1.Complete();
+        Mark(posHold2, (TestObjectiveResult.Passed, f22), (TestObjectiveResult.Passed, f21), (TestObjectiveResult.Passed, f22));
+        posHold2.Complete();
+        Mark(guestFlights, (TestObjectiveResult.Passed, f23), (TestObjectiveResult.Passed, null));
+        guestFlights.Complete();
+
+        // Flights refer to the sessions and objectives to the flights: EF Core inserts them in that order.
+        await _testSessionRepository.InsertManyAsync(
+            [firstHover, weatherCheck, failsafeTrials, batteryRth1, posHold2, guestFlights, batteryRth2]);
+    }
+
+    /// <summary>Marks the objectives in order; the evidence flights belong to the session.</summary>
+    private static void Mark(TestSession session, params (TestObjectiveResult Result, Flight? Evidence)[] results)
+    {
+        var objectives = session.Objectives.OrderBy(o => o.Position).ToList();
+        var flightIds = results.Where(r => r.Evidence != null).Select(r => r.Evidence!.Id).ToList();
+        for (var i = 0; i < results.Length; i++)
+        {
+            session.MarkObjective(objectives[i].Id, results[i].Result, results[i].Evidence?.Id, flightIds);
+        }
     }
 
     private async Task CreateUserIfMissingAsync(string userName, string name, string? surname, string role,
@@ -295,13 +335,16 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         ObjectHelper.TrySetProperty(set, x => x.CreationTime, () => time);
     }
 
-    private TestSession Session(string name, DateTime date, string field, string? objectives,
-        double? windSpeed, double? temperature)
+    private TestSession Session(string name, DateTime start, DateTime? end, string field, double? windSpeed,
+        double? windGust, double? temperature, (int Passed, int Total)? checklist,
+        params (string? CriterionId, string Description)[] objectives)
     {
-        return new TestSession(_guidGenerator.Create(), name, date, field)
-            .SetObjectives(objectives)
-            .SetObserver("umut")
-            .SetConditions(windSpeed, temperature);
+        return new TestSession(_guidGenerator.Create(), name, start, field)
+            .SetTimes(start, end)
+            .SetPeople("umut", "ali")
+            .SetConditions(windSpeed, windGust, temperature)
+            .SetChecklist(checklist?.Passed, checklist?.Total)
+            .SetObjectives(objectives.Select(o => (_guidGenerator.Create(), o.CriterionId, o.Description)));
     }
 
     private FlightLog AnalysedLog(Drone drone, string fileName, DateTime uploadedAt, long fileSize,
@@ -330,6 +373,13 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         {
             flight.AddEvent(_guidGenerator.Create(), time, type, reason);
         }
+    }
+
+    /// <summary>An event with a position <paramref name="metres"/> north of home (one degree of latitude ≈ 111 320 m).</summary>
+    private void AddEventNorthOfHome(Flight flight, double time, FlightEventType type, double metres)
+    {
+        flight.AddEvent(_guidGenerator.Create(), time, type, null,
+            flight.HomePoint.Latitude + metres / 111_320.0, flight.HomePoint.Longitude);
     }
 
     private void AddHoverEvents(Flight flight, int durationSeconds)

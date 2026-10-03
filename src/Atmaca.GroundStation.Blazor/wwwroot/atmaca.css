@@ -212,13 +212,13 @@ body.abp-application-layout {
 }
 
 .gs-card-head h3 { margin: 0; }
-.gs-card-head > :last-child { margin-left: auto; }
+.gs-card-head > :last-child:not(:first-child) { margin-left: auto; }
 
 .gs-card-table { padding: 6px 8px; }
 
 .gs-grid { display: grid; gap: 16px; }
 .gs-grid-4 { grid-template-columns: repeat(4, 1fr); }
-.gs-grid-dashboard { grid-template-columns: 0.85fr 1.15fr; }
+.gs-grid-dashboard { grid-template-columns: 1.05fr 1fr; align-items: start; }
 .gs-mb { margin-bottom: 16px; }
 
 @media (max-width: 1100px) {
@@ -796,3 +796,56 @@ pre.gs-script-diff .same { color: #8A93A6; }
 .gs-notes { margin: 0; padding-left: 18px; font-size: 12.5px; }
 .gs-notes li { margin-bottom: 6px; }
 .gs-row-current td { background: #F2F6FF; }
+
+/* ---------- test sessions (UC-22) and success criteria ---------- */
+
+.gs-card-head-pad { padding: 8px 10px 0; }
+.gs-card-foot { margin: 8px 10px 4px; }
+.gs-actions-inline { display: flex; gap: 8px; }
+.gs-inline { display: flex; align-items: center; gap: 6px; }
+.gs-inline .gs-input { width: 72px; }
+.gs-field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gs-scroll { max-height: 420px; overflow: auto; }
+
+.gs-objective-row { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; gap: 8px; margin-bottom: 6px; }
+.gs-objective-row.gs-locked { grid-template-columns: 48px minmax(0, 1fr); margin-bottom: 4px; }
+
+@media (max-width: 760px) {
+    .gs-objective-row { grid-template-columns: 1fr; }
+}
+
+.gs-session-layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.6fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.gs-session-main,
+.gs-session-side { display: grid; gap: 12px; min-width: 0; }
+
+@media (max-width: 1100px) {
+    .gs-session-layout { grid-template-columns: 1fr; }
+}
+
+.gs-objective {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gs-border-light);
+    font-size: 13px;
+}
+
+.gs-objective:last-child { border-bottom: none; }
+.gs-objective-mark { flex: none; width: 20px; font-weight: 700; text-align: center; }
+.gs-objective-mark.ok { color: #157A52; }
+.gs-objective-mark.bad { color: #B42F2F; }
+.gs-objective-mark.open { color: var(--gs-muted); }
+.gs-objective-text { flex: 1; min-width: 0; }
+.gs-objective-text > b { margin-right: 6px; }
+.gs-objective-edit { display: flex; gap: 6px; }
+.gs-objective-edit .gs-input { width: 110px; padding: 4px 8px; }
+.gs-objective-result { white-space: nowrap; color: #4A5368; }
+
+.gs-criteria td:nth-child(3) { font-size: 12.5px; }

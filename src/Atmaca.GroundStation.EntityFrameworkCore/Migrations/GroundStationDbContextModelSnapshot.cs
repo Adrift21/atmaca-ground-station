@@ -288,6 +288,9 @@ namespace Atmaca.GroundStation.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<TimeSpan?>("AnalysisDuration")
+                        .HasColumnType("interval");
+
                     b.Property<Guid?>("BatteryId")
                         .HasColumnType("uuid");
 
@@ -752,10 +755,55 @@ namespace Atmaca.GroundStation.Migrations
                     b.ToTable("AppPilotProfiles", (string)null);
                 });
 
+            modelBuilder.Entity("Atmaca.GroundStation.TestSessions.TestObjective", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CriterionId")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("EvidenceFlightId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Result")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TestSessionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvidenceFlightId");
+
+                    b.HasIndex("TestSessionId", "Position");
+
+                    b.ToTable("AppTestObjectives", (string)null);
+                });
+
             modelBuilder.Entity("Atmaca.GroundStation.TestSessions.TestSession", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int?>("ChecklistPassed")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ChecklistTotal")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -782,6 +830,9 @@ namespace Atmaca.GroundStation.Migrations
                     b.Property<DateTime?>("DeletionTime")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("DeletionTime");
+
+                    b.Property<DateTime?>("EndTime")
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ExtraProperties")
                         .IsRequired()
@@ -816,11 +867,11 @@ namespace Atmaca.GroundStation.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
-                    b.Property<string>("Objectives")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
                     b.Property<string>("Observer")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Recorder")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
@@ -828,6 +879,9 @@ namespace Atmaca.GroundStation.Migrations
                         .HasColumnType("integer");
 
                     b.Property<double?>("Temperature")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("WindGust")
                         .HasColumnType("double precision");
 
                     b.Property<double?>("WindSpeed")
@@ -2971,6 +3025,20 @@ namespace Atmaca.GroundStation.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Atmaca.GroundStation.TestSessions.TestObjective", b =>
+                {
+                    b.HasOne("Atmaca.GroundStation.Flights.Flight", null)
+                        .WithMany()
+                        .HasForeignKey("EvidenceFlightId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Atmaca.GroundStation.TestSessions.TestSession", null)
+                        .WithMany("Objectives")
+                        .HasForeignKey("TestSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLogAction", b =>
                 {
                     b.HasOne("Volo.Abp.AuditLogging.AuditLog", null)
@@ -3179,6 +3247,11 @@ namespace Atmaca.GroundStation.Migrations
             modelBuilder.Entity("Atmaca.GroundStation.Flights.FlightLog", b =>
                 {
                     b.Navigation("Flights");
+                });
+
+            modelBuilder.Entity("Atmaca.GroundStation.TestSessions.TestSession", b =>
+                {
+                    b.Navigation("Objectives");
                 });
 
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLog", b =>

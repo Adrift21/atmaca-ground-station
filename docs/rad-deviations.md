@@ -1,7 +1,7 @@
 # Deviations from the RAD
 
 Where the implementation does not do exactly what the RAD (docs/RAD.pdf) or the mock-ups describe, and why.
-Use it to update the report or to decide on changes. Status: build steps 1–6 (October 2026).
+Use it to update the report or to decide on changes. Status: build steps 1–7 (October 2026).
 
 Kinds: **Deviation** – behaves differently from the RAD · **Gap** – not implemented (yet) · **Interpretation** –
 the RAD is ambiguous or silent and a choice was made · **Addition** – goes beyond the RAD.
@@ -35,6 +35,38 @@ below are verified in the INAV 9.1.0 sources and with INAV SITL 9.1.0 (`docs/ina
 | P2 | UC-23 23.1 | Median k over flights "with the same drone and battery type". | Battery type = same nominal capacity (the set has no cell count). The dialog lists flight, date, battery and k (the mock-up also shows RTH distance and charge, which are not stored per flight). | Interpretation | |
 | P3 | UC-17, UC-23 | A pilot has a parameter set. | Pilots assigned to a set move to its new version when it is saved. | Interpretation | A pilot is assigned to the set, not to one version. |
 | P4 | Mock-up "Safety Parameters" | "Guest – Picnic … draft". | No draft state: a new or copied set is stored only when it is valid (SCN-07: "stored as version 1"). | Deviation (mock-up) | The RAD defines no draft. |
+
+## Test sessions (UC-22)
+
+| # | RAD | RAD says | Implementation | Kind | Why |
+|---|---|---|---|---|---|
+| T1 | UC-22 description | The session records its pilots. | The pilots are taken from the linked flights (each flight names its pilot). The session itself stores the safety observer and the recorder (mock-up). | Interpretation | One source of truth; a pilot entered by hand could contradict the flights. |
+| T2 | UC-22 step 8 | "Analyst marks each objective; GS sets the status to Completed." | Completing is a separate "Complete session" action. It is refused while an objective is still open. | Interpretation | Marking the last objective should not complete the session by accident (e.g. while the flights are still being linked). |
+| T3 | UC-22 step 8, POST-1 | (silent on later changes) | After completion the list of objectives is fixed. A result can still be corrected between passed and failed (with its evidence flight), but not reset to open. Details, conditions and notes stay editable. | Addition | Keeps the dashboard assessments traceable and still allows corrections. |
+| T4 | UC-22 22.1 | Cancel with a reason. | A cancelled session accepts no flights (linking or uploading) and no results. Its details and notes stay editable. | Interpretation | |
+| T5 | UC-22 description | Objectives are "taken from the success criteria". | An objective names a success criterion or is a free task (e.g. "Cross-check the remaining charge with the charger"). Each objective has a result (open, passed or failed) and optionally a flight of the session as evidence. The mock-up's "Done" for a free task is shown as "Passed". | Addition | The mock-up itself contains free tasks. |
+| T6 | UC-22 description | "Checklist results". | Stored as counts (items passed / items checked). | Interpretation | The RAD defines no checklist items; the checklist is part of the field procedure. |
+| T7 | UC-22 22.0.E1, Section 1.3 | Wind above the test limit. | The limit is a mean wind of 15 km/h (Section 1.3); gusts are recorded but do not set the flag. Flights of flagged sessions are left out of the dashboard criteria. The other test conditions of Section 1.3 (daylight, fully charged battery) are not recorded. | Interpretation | |
+| T8 | Mock-up "Test Sessions" | Objectives column lists only criteria; no flight count. | The column also counts free tasks (e.g. "SC-2 + 2 tasks"); a column with the number of linked flights and a "wind > 15 km/h" tag were added. | Addition | |
+| T9 | Mock-up "Test session" | "Export session report" | Disabled until step 9 (UC-25). | Gap | Build step 9. |
+
+## Dashboard and success criteria (Table 1, Figure 17)
+
+The dashboard shows the state of every criterion. A criterion that asks for N trials uses the **latest N trials**:
+it is **Pass** when enough of them passed, **Fail** as soon as that can no longer be reached, and **Open** until then.
+Older trials drop out.
+
+| # | RAD | RAD says | Implementation | Kind | Why |
+|---|---|---|---|---|---|
+| D1 | Table 1, Figure 17 | Status of each success criterion with the latest measured value. | SC-2…SC-6, SC-8 and SC-9 are measured from analysed flights. SC-1, SC-7, SC-10 and SC-11 cannot be seen in a log; they take the latest result of an objective that names them in a completed session ("assessed"). SC-12 (documentation) is not tracked. | Interpretation | Section 1.3: "flight criteria are measured from blackbox logs" — the other criteria are not flight measurements. |
+| D2 | SC-2 | During a 60 s hover with centred sticks. | Uses the latest hover segment (Easy mode, centred sticks) of at least 60 s. All three hover metrics must pass. Shorter segments (≥ 20 s, see G5) are shown on the flight but do not count. | Interpretation | |
+| D3 | SC-3 | 4 of 5 trials started ≥ 100 m from home; lands ≤ 3 m (tape-measured) and disarms automatically. | A trial is an RTH started by the pilot whose start event lies ≥ 100 m from home and which has a landing-error metric. The tape measurement and the automatic disarm cannot be read from the log; record them as session objectives. | Interpretation | |
+| D4 | SC-4 | 3 trials with the transmitter switched off ≥ 50 m from home: RTH ≤ 2 s, landing ≤ 5 m, pilot regains control. | A trial is a link loss ≥ 50 m from home (position of the event) with a failsafe-response metric. It passes when the response is ≤ 2 s and, if the RTH landed, the landing is ≤ 5 m from home. Regaining control is not evaluated automatically; it is a session objective (demo: "Failsafe trials"). | Interpretation | |
+| D5 | SC-5 | 3 trials at different distances: trigger within ±50 mAh, ≥ 20 % left (cross-checked with the charger). | A trial is a flight with a battery-threshold-error metric. It passes when the threshold error and the remaining capacity both pass. "Different distances" and the charger cross-check are session objectives. | Interpretation | |
+| D6 | SC-6 | 5 breach trials: return ≤ 1 s, overshoot ≤ 15 m / ≤ 5 m, control returned in Easy mode inside the release boundary. | All three fence metrics must pass. A fence-release event must follow, which shows that control was returned. | Interpretation | |
+| D7 | SC-8 | 10 min in Easy mode, landing with ≥ 20 % remaining. | Uses the latest flight of ≥ 10 min with no switch to Normal or Sport (mode-change events) and a known remaining capacity. | Interpretation | |
+| D8 | SC-9 | A 10-minute log is decoded and analysed in ≤ 60 s. | Measured on the server, from the start of decoding to the end of the analysis. Logs analysed before step 7 have no time. Until the decoder is connected (G2), only normalized-CSV imports are timed. | Interpretation | The figure depends on the server (step 8). |
+| D9 | Mock-up "Dashboard" | "Mandatory criteria passed 5 / 6"; SC-3, SC-4, SC-6 and SC-8 PASS. | All 10 tracked mandatory criteria are counted; the demo data gives 2 / 10 (SC-2, SC-7). | Deviation (mock-up) | The mock-up values were illustrative. |
 
 ## Ground station (earlier steps)
 

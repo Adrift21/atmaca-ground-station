@@ -1,5 +1,6 @@
 using System;
 using Atmaca.GroundStation.Flights;
+using Atmaca.GroundStation.TestSessions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Volo.Abp.Uow;
@@ -52,6 +53,7 @@ public class GroundStationEntityFrameworkCoreModule : AbpModule
             options.Entity<FlightLog>(o => o.DefaultWithDetailsFunc = query => query
                 .Include(log => log.Flights).ThenInclude(flight => flight.Events)
                 .Include(log => log.Flights).ThenInclude(flight => flight.Metrics));
+            options.Entity<TestSession>(o => o.DefaultWithDetailsFunc = query => query.Include(s => s.Objectives));
         });
 
         if (AbpStudioAnalyzeHelper.IsInAnalyzeMode)

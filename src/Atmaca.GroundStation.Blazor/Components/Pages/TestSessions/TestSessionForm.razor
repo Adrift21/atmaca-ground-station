@@ -1,0 +1,267 @@
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.TestSessions
+@inject ITestSessionAppService TestSessionAppService
+
+@* New or edited test session (UC-22 steps 3–7, mock-up "Test session"). *@
+<GsModal Visible="@Visible" Title="@(Session == null ? L["TestSession:NewTitle"] : L["TestSession:EditTitle"])" Wide="true">
+    @if (Form != null)
+    {
+        <FormErrors Errors="Errors" />
+        <div class="gs-form-grid">
+            <div class="gs-field gs-span-2">
+                <label for="session-name">@L["TestSession:Name"]</label>
+                <input id="session-name" class="gs-input" maxlength="@TestSessionConsts.MaxNameLength" @bind="Form.Name" />
+            </div>
+            <div class="gs-field">
+                <label for="session-date">@L["TestSession:Date"]</label>
+                <input id="session-date" type="date" class="gs-input" @bind="Form.Day" />
+            </div>
+            <div class="gs-field gs-field-pair">
+                <div>
+                    <label for="session-start">@L["TestSession:StartTime"]</label>
+                    <input id="session-start" type="time" class="gs-input" @bind="Form.Start" />
+                </div>
+                <div>
+                    <label for="session-end">@L["TestSession:EndTime"]</label>
+                    <input id="session-end" type="time" class="gs-input" @bind="Form.End" />
+                </div>
+            </div>
+            <div class="gs-field gs-span-2">
+                <label for="session-field">@L["TestSession:Field"]</label>
+                <input id="session-field" class="gs-input" maxlength="@TestSessionConsts.MaxFieldLength" @bind="Form.Field" />
+            </div>
+            <div class="gs-field">
+                <label for="session-observer">@L["TestSession:Observer"]</label>
+                <input id="session-observer" class="gs-input" maxlength="@TestSessionConsts.MaxObserverLength" @bind="Form.Observer" />
+            </div>
+            <div class="gs-field">
+                <label for="session-recorder">@L["TestSession:Recorder"]</label>
+                <input id="session-recorder" class="gs-input" maxlength="@TestSessionConsts.MaxRecorderLength" @bind="Form.Recorder" />
+            </div>
+            <div class="gs-field gs-field-pair">
+                <div>
+                    <label for="session-wind">@L["TestSession:Wind"] (km/h)</label>
+                    <input id="session-wind" type="number" step="any" min="0" class="gs-input" @bind="Form.WindSpeed" />
+                </div>
+                <div>
+                    <label for="session-gust">@L["TestSession:Gusts"] (km/h)</label>
+                    <input id="session-gust" type="number" step="any" min="0" class="gs-input" @bind="Form.WindGust" />
+                </div>
+            </div>
+            <div class="gs-field gs-field-pair">
+                <div>
+                    <label for="session-temperature">@L["TestSession:Temperature"] (°C)</label>
+                    <input id="session-temperature" type="number" step="any" class="gs-input" @bind="Form.Temperature" />
+                </div>
+                <div>
+                    <label for="session-checklist">@L["TestSession:ChecklistPassed"]</label>
+                    <div class="gs-inline">
+                        <input id="session-checklist" type="number" min="0" class="gs-input" @bind="Form.ChecklistPassed" />
+                        <span class="gs-muted">@L["TestSession:ChecklistTotal"]</span>
+                        <input type="number" min="0" class="gs-input" aria-label="@L["TestSession:ChecklistTotal"]" @bind="Form.ChecklistTotal" />
+                    </div>
+                </div>
+            </div>
+            @if (Form.WindSpeed > WindLimit)
+            {
+                <div class="gs-span-2 gs-result warn">@L["TestSession:WindFlag", Form.WindSpeed!.Value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture), WindLimit]</div>
+            }
+
+            @if (ObjectivesLocked)
+            {
+                <div class="gs-field gs-span-2">
+                    <label>@L["TestSession:Objectives"] <span class="gs-hint">· @L["TestSession:ObjectivesLockedHint"]</span></label>
+                    @if (Form.Objectives.Count == 0)
+                    {
+                        <div class="gs-muted">@L["TestSession:NoObjectives"]</div>
+                    }
+                    @foreach (var row in Form.Objectives)
+                    {
+                        <div class="gs-objective-row gs-locked"><b>@row.CriterionId</b><span>@row.Description</span></div>
+                    }
+                </div>
+            }
+            else
+            {
+            <div class="gs-field gs-span-2">
+                <label>@L["TestSession:Objectives"] <span class="gs-hint">· @L["TestSession:ObjectivesHint"]</span></label>
+                @for (var i = 0; i < Form.Objectives.Count; i++)
+                {
+                    var row = Form.Objectives[i];
+                    var index = i;
+                    <div class="gs-objective-row">
+                        <select class="gs-input gs-w-200" aria-label="@L["TestSession:Objectives"]" value="@(row.CriterionId ?? "")"
+                                @onchange="e => OnCriterionChanged(row, e.Value?.ToString())">
+                            <option value="">@L["TestSession:FreeTask"]</option>
+                            @foreach (var criterion in Criteria)
+                            {
+                                <option value="@criterion.Id">@criterion.Id @criterion.Title</option>
+                            }
+                        </select>
+                        <input class="gs-input" maxlength="@TestSessionConsts.MaxObjectiveLength" aria-label="@L["TestSession:Objectives"]" @bind="row.Description" />
+                        <button type="button" class="gs-btn gs-btn-sm" @onclick="() => Form.Objectives.RemoveAt(index)">@L["TestSession:Remove"]</button>
+                    </div>
+                }
+                @if (Form.Objectives.Count < TestSessionConsts.MaxObjectives)
+                {
+                    <div><button type="button" class="gs-btn gs-btn-sm" @onclick="() => Form.Objectives.Add(new ObjectiveRow())">@L["TestSession:AddObjective"]</button></div>
+                }
+            </div>
+            }
+
+            <div class="gs-field gs-span-2">
+                <label for="session-notes">@L["TestSession:Notes"]</label>
+                <textarea id="session-notes" class="gs-input" rows="3" maxlength="@TestSessionConsts.MaxNotesLength" @bind="Form.Notes"></textarea>
+            </div>
+        </div>
+        <div class="gs-modal-actions">
+            <button type="button" class="gs-btn" disabled="@Busy" @onclick="() => CloseAsync(null)">@L["Cancel"]</button>
+            <button type="button" class="gs-btn gs-btn-primary" disabled="@Busy" @onclick="SaveAsync">@L["Save"]</button>
+        </div>
+    }
+</GsModal>
+
+@code {
+    private sealed class ObjectiveRow
+    {
+        public Guid? Id { get; init; }
+
+        public string? CriterionId { get; set; }
+
+        public string Description { get; set; } = string.Empty;
+    }
+
+    private sealed class SessionForm
+    {
+        public string Name { get; set; } = string.Empty;
+        public DateTime Day { get; set; }
+        public TimeOnly Start { get; set; }
+        public TimeOnly? End { get; set; }
+        public string Field { get; set; } = string.Empty;
+        public string? Observer { get; set; }
+        public string? Recorder { get; set; }
+        public double? WindSpeed { get; set; }
+        public double? WindGust { get; set; }
+        public double? Temperature { get; set; }
+        public int? ChecklistPassed { get; set; }
+        public int? ChecklistTotal { get; set; }
+        public string? Notes { get; set; }
+        public List<ObjectiveRow> Objectives { get; set; } = [];
+    }
+
+    [Parameter] public bool Visible { get; set; }
+
+    /// <summary>The session to edit; null for a new one.</summary>
+    [Parameter] public TestSessionDto? Session { get; set; }
+
+    /// <summary>Raised when the dialog closes, with the saved session or null.</summary>
+    [Parameter] public EventCallback<TestSessionDto?> OnClosed { get; set; }
+
+    private SessionForm? Form { get; set; }
+    private IReadOnlyList<CriterionOptionDto> Criteria { get; set; } = [];
+    private double WindLimit { get; set; }
+    private IReadOnlyList<string> Errors { get; set; } = [];
+    private bool Busy { get; set; }
+    private bool _wasVisible;
+
+    /// <summary>The objectives of a completed or cancelled session are fixed (the session page corrects results).</summary>
+    private bool ObjectivesLocked => Session != null && Session.Status != TestSessionStatus.Planned;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && !_wasVisible)
+        {
+            var options = await TestSessionAppService.GetFormOptionsAsync();
+            Criteria = options.Criteria;
+            WindLimit = options.WindLimit;
+            Form = Session == null ? NewForm() : EditForm(Session);
+            Errors = [];
+        }
+
+        _wasVisible = Visible;
+    }
+
+    private SessionForm NewForm()
+    {
+        var tomorrow = Local(DateTime.UtcNow).Date.AddDays(1);
+        return new SessionForm { Day = tomorrow, Start = new TimeOnly(10, 0) };
+    }
+
+    private SessionForm EditForm(TestSessionDto session)
+    {
+        var start = Local(session.Date);
+        return new SessionForm
+        {
+            Name = session.Name,
+            Day = start.Date,
+            Start = TimeOnly.FromDateTime(start),
+            End = session.EndTime == null ? null : TimeOnly.FromDateTime(Local(session.EndTime.Value)),
+            Field = session.Field,
+            Observer = session.Observer,
+            Recorder = session.Recorder,
+            WindSpeed = session.WindSpeed,
+            WindGust = session.WindGust,
+            Temperature = session.Temperature,
+            ChecklistPassed = session.ChecklistPassed,
+            ChecklistTotal = session.ChecklistTotal,
+            Notes = session.Notes,
+            Objectives = session.Objectives
+                .Select(o => new ObjectiveRow { Id = o.Id, CriterionId = o.CriterionId, Description = o.Description })
+                .ToList()
+        };
+    }
+
+    /// <summary>A criterion objective starts with the criterion's title and target as its text.</summary>
+    private void OnCriterionChanged(ObjectiveRow row, string? criterionId)
+    {
+        var previous = Criteria.FirstOrDefault(c => c.Id == row.CriterionId);
+        row.CriterionId = string.IsNullOrEmpty(criterionId) ? null : criterionId;
+        var criterion = Criteria.FirstOrDefault(c => c.Id == row.CriterionId);
+        if (criterion != null && (string.IsNullOrWhiteSpace(row.Description) || row.Description == previous?.Target))
+        {
+            row.Description = criterion.Target;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var form = Form!;
+        var input = new CreateUpdateTestSessionDto
+        {
+            Name = form.Name,
+            Date = UserTimeZone.ToUtc(form.Day.Date + form.Start.ToTimeSpan()),
+            EndTime = form.End == null ? null : UserTimeZone.ToUtc(form.Day.Date + form.End.Value.ToTimeSpan()),
+            Field = form.Field,
+            Observer = form.Observer,
+            Recorder = form.Recorder,
+            WindSpeed = form.WindSpeed,
+            WindGust = form.WindGust,
+            Temperature = form.Temperature,
+            ChecklistPassed = form.ChecklistPassed,
+            ChecklistTotal = form.ChecklistTotal,
+            Notes = form.Notes,
+            Objectives = form.Objectives
+                .Where(o => o.CriterionId != null || !string.IsNullOrWhiteSpace(o.Description))
+                .Select(o => new TestObjectiveInputDto { Id = o.Id, CriterionId = o.CriterionId, Description = o.Description })
+                .ToList()
+        };
+
+        Busy = true;
+        TestSessionDto? saved = null;
+        Errors = await SubmitAsync(async () => saved = Session == null
+            ? await TestSessionAppService.CreateAsync(input)
+            : await TestSessionAppService.UpdateAsync(Session.Id, input));
+        Busy = false;
+        if (saved != null)
+        {
+            await CloseAsync(saved);
+        }
+    }
+
+    private async Task CloseAsync(TestSessionDto? saved)
+    {
+        Form = null;
+        _wasVisible = false;
+        await OnClosed.InvokeAsync(saved);
+    }
+}

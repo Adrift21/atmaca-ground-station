@@ -5,7 +5,10 @@
 @inject ITestSessionAppService TestSessionAppService
 
 <div class="gs-toolbar">
-    <button type="button" class="gs-btn gs-btn-primary" disabled title="@L["ComingInStep", 7]">@L["TestSessions:NewSession"]</button>
+    @if (CanManage)
+    {
+        <button type="button" class="gs-btn gs-btn-primary" @onclick="() => FormOpen = true">@L["TestSessions:NewSession"]</button>
+    }
 </div>
 
 <div class="gs-card gs-card-table">
@@ -21,31 +24,70 @@
             </tr>
         </thead>
         <tbody>
+            @if (Sessions.Count == 0)
+            {
+                <tr><td colspan="6" class="gs-muted">@L["TestSessions:Empty"]</td></tr>
+            }
             @foreach (var session in Sessions)
             {
-                <tr>
-                    <td><b>@session.Name</b></td>
-                    <td>@GsFormat.Date(Local(session.Date))</td>
+                <tr class="gs-row-link" @onclick="() => NavigationManager.NavigateTo(SessionUrl(session.Id))">
+                    <td><a href="@SessionUrl(session.Id)"><b>@session.Name</b></a></td>
+                    <td class="gs-nowrap">@GsFormat.Date(Local(session.Date))</td>
                     <td>@session.Field</td>
-                    <td>@(session.Objectives ?? "–")</td>
+                    <td>
+                        @if (session.CriterionIds.Count == 0 && session.FreeTaskCount == 0)
+                        {
+                            @("–")
+                        }
+                        @string.Join(", ", session.CriterionIds)
+                        @if (session.FreeTaskCount > 0)
+                        {
+                            <span class="gs-muted">@(session.CriterionIds.Count > 0 ? " + " : null)@(session.FreeTaskCount == 1 ? L["TestSessions:FreeTask"] : L["TestSessions:FreeTasks", session.FreeTaskCount])</span>
+                        }
+                    </td>
                     <td>@session.FlightCount</td>
-                    <td><span class="gs-tag @StatusCss(session.Status)">@L[$"Enum:TestSessionStatus.{session.Status}"]</span></td>
+                    <td class="gs-nowrap">
+                        <span class="gs-tag @StatusCss(session.Status)">@L[$"Enum:TestSessionStatus.{session.Status}"]</span>
+                        @if (session.WindAboveLimit)
+                        {
+                            <span class="gs-tag warn">@L["TestSessions:Windy", TestSessionConsts.WindLimit]</span>
+                        }
+                    </td>
                 </tr>
             }
         </tbody>
     </table>
 </div>
 
+<TestSessionForm Visible="FormOpen" OnClosed="OnFormClosedAsync" />
+
 @code {
     private IReadOnlyList<TestSessionListItemDto> Sessions { get; set; } = [];
+    private bool CanManage { get; set; }
+    private bool FormOpen { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         SetPageHeader(L["Menu:TestSessions"], L["TestSessions:Subtitle"]);
+        CanManage = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.TestSessions.Manage);
         Sessions = (await TestSessionAppService.GetListAsync()).Items;
     }
 
-    private static string StatusCss(TestSessionStatus status) => status switch
+    private async Task OnFormClosedAsync(TestSessionDto? saved)
+    {
+        FormOpen = false;
+        if (saved != null)
+        {
+            NavigationManager.NavigateTo(SessionUrl(saved.Id));
+            return;
+        }
+
+        Sessions = (await TestSessionAppService.GetListAsync()).Items;
+    }
+
+    private static string SessionUrl(Guid id) => $"/test-sessions/{id}";
+
+    internal static string StatusCss(TestSessionStatus status) => status switch
     {
         TestSessionStatus.Planned => "info",
         TestSessionStatus.Completed => "ok",

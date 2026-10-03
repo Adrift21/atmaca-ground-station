@@ -28,3 +28,8 @@ public class EfCoreFlightAnalysisAppServiceTests : Atmaca.GroundStation.Flights.
 public class EfCoreParameterSetAppServiceTests : Atmaca.GroundStation.ParameterSets.ParameterSetAppServiceTests<GroundStationEntityFrameworkCoreTestModule>
 {
 }
+
+[Collection(GroundStationTestConsts.CollectionDefinitionName)]
+public class EfCoreTestSessionAppServiceTests : Atmaca.GroundStation.TestSessions.TestSessionAppServiceTests<GroundStationEntityFrameworkCoreTestModule>
+{
+}

@@ -36,6 +36,7 @@ public class GroundStationDbContext :
     public DbSet<Flight> Flights { get; set; }
     public DbSet<TelemetrySample> TelemetrySamples { get; set; }
     public DbSet<TestSession> TestSessions { get; set; }
+    public DbSet<TestObjective> TestObjectives { get; set; }
     public DbSet<SafetyParameterSet> SafetyParameterSets { get; set; }
     public DbSet<ConfigurationScript> ConfigurationScripts { get; set; }
 

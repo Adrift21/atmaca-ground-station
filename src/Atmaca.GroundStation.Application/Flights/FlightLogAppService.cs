@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -112,6 +113,14 @@ public class FlightLogAppService : GroundStationAppService, IFlightLogAppService
     public async Task<FlightLogDto> UploadAsync(UploadFlightLogDto input)
     {
         var droneId = input.DroneId ?? await GetOnlyDroneIdAsync();
+        if (input.TestSessionId is { } sessionId)
+        {
+            var session = await _testSessionRepository.GetAsync(sessionId);
+            if (session.Status == TestSessionStatus.Cancelled)
+            {
+                throw new BusinessException(GroundStationDomainErrorCodes.TestSessionCancelled).WithData("Name", session.Name);
+            }
+        }
 
         await using var content = input.File.GetStream();
         var log = await _flightLogManager.CreateAsync(input.File.FileName ?? "flight-log", content, droneId);
@@ -150,6 +159,8 @@ public class FlightLogAppService : GroundStationAppService, IFlightLogAppService
             await uow.CompleteAsync();
         }
 
+        var stopwatch = Stopwatch.StartNew();
+
         DecodedFlightLog decoded;
         try
         {
@@ -179,7 +190,7 @@ public class FlightLogAppService : GroundStationAppService, IFlightLogAppService
             using var uow = UnitOfWorkManager.Begin(requiresNew: true, isTransactional: true);
             log = await _flightLogRepository.GetAsync(id, includeDetails: true);
             var result = await _flightLogAnalyser.ApplyAsync(log, decoded);
-            log.CompleteAnalysis(result.Warning);
+            log.CompleteAnalysis(result.Warning, stopwatch.Elapsed);
             await _flightLogRepository.UpdateAsync(log);
             await uow.CompleteAsync();
         }
