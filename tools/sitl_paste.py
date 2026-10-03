@@ -7,7 +7,7 @@ logic conditions must equal the script and every setting must read back with the
        (resources/sitl/windows/, GPL-3.0 - do not commit them) and start it:  inav_SITL.exe --path=eeprom.bin
     2. python sitl_paste.py <script.txt> [--no-save]
 
-Without a simulator SITL has no sensors, so only the CLI is verified, not the flight behaviour.
+Without a simulator SITL has no sensors, so only the CLI is verified here; sitl_hitl_check.py flies the logic.
 """
 import socket
 import sys

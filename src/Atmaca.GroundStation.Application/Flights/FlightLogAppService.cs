@@ -79,6 +79,7 @@ public class FlightLogAppService : GroundStationAppService, IFlightLogAppService
         var sessions = await _testSessionRepository.GetListAsync(s => s.Status != TestSessionStatus.Cancelled);
         var sets = await _parameterSetRepository.GetListAsync();
         var latestIds = sets.GroupBy(s => s.Name).Select(g => g.MaxBy(s => s.Version)!.Id).ToHashSet();
+        var loaded = await LazyServiceProvider.LazyGetRequiredService<LoadedParameterSetProvider>().GetLastLoadedAsync();
 
         return new FlightLogUploadOptionsDto
         {
@@ -105,7 +106,15 @@ public class FlightLogAppService : GroundStationAppService, IFlightLogAppService
                     Id = s.Id, Name = s.Name, Version = s.Version, Type = s.Type, IsLatest = latestIds.Contains(s.Id)
                 })
                 .ToList(),
-            Extensions = _decoderSelector.Extensions.ToList()
+            Extensions = _decoderSelector.Extensions.ToList(),
+            LoadedSets = loaded
+                .GroupBy(l => l.DroneId)
+                .Select(g => g.OrderBy(l => l.RecordedAt).ThenBy(l => l.GeneratedAt).Last())
+                .Select(l => new DroneLoadedSetDto
+                {
+                    DroneId = l.DroneId, SetId = l.SetId, SetName = l.SetName, Version = l.Version, GeneratedAt = l.GeneratedAt
+                })
+                .ToList()
         };
     }
 

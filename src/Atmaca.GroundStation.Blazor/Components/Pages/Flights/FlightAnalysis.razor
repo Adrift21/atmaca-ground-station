@@ -187,7 +187,16 @@ else
                     <tr><td>@L["FlightAnalysis:Totals"]</td><td>@Totals</td></tr>
                     <tr><td>@L["FlightAnalysis:Drone"]</td><td>@Flight.DroneName</td></tr>
                     <tr><td>@L["FlightAnalysis:Session"]</td><td>@(Flight.TestSessionName ?? L["FlightAnalysis:None"])</td></tr>
-                    <tr><td>@L["FlightAnalysis:ParameterSet"]</td><td>@ParameterSetName</td></tr>
+                    <tr>
+                        <td>@L["FlightAnalysis:ParameterSet"]</td>
+                        <td>
+                            @ParameterSetName
+                            <div class="gs-hint">
+                                @(Flight.ParameterSetChosenAtUpload ? L["FlightAnalysis:SetChosenAtUpload"]
+                                    : Flight.ParameterSet == null ? L["FlightAnalysis:SetNoScript"] : L["FlightAnalysis:SetFromDrone"])
+                            </div>
+                        </td>
+                    </tr>
                     <tr>
                         <td>@L["FlightAnalysis:Log"]</td>
                         <td>

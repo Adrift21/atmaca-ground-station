@@ -86,6 +86,9 @@ public class FlightLogUploadOptionsDto
     /// <summary>All versions, latest first within a set.</summary>
     public List<ParameterSetLookupDto> ParameterSets { get; set; } = [];
 
+    /// <summary>The set version each drone carries now (its last configuration script).</summary>
+    public List<DroneLoadedSetDto> LoadedSets { get; set; } = [];
+
     /// <summary>Accepted extensions, e.g. ".csv, .txt, .bbl, .bfl".</summary>
     public List<string> Extensions { get; set; } = [];
 }
@@ -99,7 +102,7 @@ public class UploadPilotDto
 
     public PilotType Type { get; set; }
 
-    /// <summary>Preselected set when the pilot is chosen.</summary>
+    /// <summary>The pilot's assigned set; shown next to the set on the drone (the default is automatic).</summary>
     public Guid? SafetyParameterSetId { get; set; }
 }
 
@@ -111,4 +114,18 @@ public class UploadTestSessionDto
 
     /// <summary>UTC.</summary>
     public DateTime Date { get; set; }
+}
+
+public class DroneLoadedSetDto
+{
+    public Guid DroneId { get; set; }
+
+    public Guid SetId { get; set; }
+
+    public string SetName { get; set; } = string.Empty;
+
+    public int Version { get; set; }
+
+    /// <summary>UTC.</summary>
+    public DateTime GeneratedAt { get; set; }
 }

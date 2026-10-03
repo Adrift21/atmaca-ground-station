@@ -222,7 +222,13 @@ public static class FlightMetrics
     /// metrics_ref.return_cost: charge used between the end of the RTH climb and the start of the descent, divided by
     /// the horizontal distance at the end of the climb (mAh/m). Null if the RTH has no such phases.
     /// </summary>
-    public static double? ReturnCost(FlightTrack track)
+    public static double? ReturnCost(FlightTrack track) => ReturnLeg(track)?.Cost;
+
+    /// <summary>
+    /// The horizontal return leg of the first RTH (metrics_ref.return_cost): the distance from home at the end of the
+    /// climb and the charge used until the descent starts. Null if the RTH has no such phases.
+    /// </summary>
+    public static ReturnLegResult? ReturnLeg(FlightTrack track)
     {
         var rth = First(EventExtractor.Extract(track), TrackEventKind.RthStart, detail: null);
         if (rth == null)
@@ -256,7 +262,8 @@ public static class FlightMetrics
             return null;
         }
 
-        return (track[descent.Value].MahDrawn - track[climbEnd.Value].MahDrawn) / track.Distance(climbEnd.Value);
+        return new ReturnLegResult(track.Distance(climbEnd.Value),
+            track[descent.Value].MahDrawn - track[climbEnd.Value].MahDrawn);
     }
 
     /// <summary>

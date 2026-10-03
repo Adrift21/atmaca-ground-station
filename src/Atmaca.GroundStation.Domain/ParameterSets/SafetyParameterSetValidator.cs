@@ -138,6 +138,16 @@ public static class SafetyParameterSetValidator
             EasyMaxSpeedMin, EasyMaxSpeedMax, "m/s");
         Range(SafetyParameterFields.EasyMaxClimbRate, "Easy max. climb rate", settings.EasyMaxClimbRate,
             EasyMaxClimbRateMin, EasyMaxClimbRateMax, "m/s");
+        if (type == PilotType.Guest && settings.EasyMaxClimbRate >= EasyMaxClimbRateMin &&
+            settings.EasyMaxClimbRate > settings.LandingSpeedLow)
+        {
+            // INAV 9.1 has no landing mode: the landing button and the critical-voltage landing descend in Easy mode
+            // at the Easy climb rate all the way down, so for a guest it must not exceed the final landing speed (UC-08).
+            violations.Add(new ParameterViolation(SafetyParameterFields.EasyMaxClimbRate,
+                $"Easy max. climb rate ({Format(settings.EasyMaxClimbRate, "m/s")}) must not exceed the landing speed " +
+                $"low ({Format(settings.LandingSpeedLow, "m/s")}) for a guest set: a landing in place descends at the " +
+                "Easy climb rate down to the ground."));
+        }
 
         return violations;
     }

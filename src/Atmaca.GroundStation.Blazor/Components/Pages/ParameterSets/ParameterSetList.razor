@@ -35,7 +35,10 @@
                 <tr class="gs-row-link" @onclick="() => NavigationManager.NavigateTo(SetUrl(set))">
                     <td><a href="@SetUrl(set)"><b>@set.Name</b></a></td>
                     <td><span class="gs-tag @(set.Type == PilotType.Owner ? "info" : "warn")">@L[$"Enum:PilotType.{set.Type}"]</span></td>
-                    <td>v@(set.Version)</td>
+                    <td>
+                        v@(set.Version)
+                        <LoadStatus Drones="set.Drones" Version="set.Version" />
+                    </td>
                     <td>@(set.AssignedPilots.Count == 0 ? "–" : string.Join(", ", set.AssignedPilots))</td>
                     <td class="gs-muted">@KeyLimits(set)</td>
                     <td>@GsFormat.Date(Local(set.UpdatedAt))</td>

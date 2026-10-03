@@ -185,10 +185,13 @@ public static class FlightEvaluator
             metrics.Add(MetricResult.Of(MetricDefinitions.FailsafeResponse, failsafe.Response));
         }
 
-        var returnCost = FlightMetrics.ReturnCost(track);
-        if (returnCost != null)
+        // UC-23 23.1: k with the distance and charge it was computed from (shown by "Suggest k").
+        var returnLeg = FlightMetrics.ReturnLeg(track);
+        if (returnLeg != null)
         {
-            metrics.Add(MetricResult.Of(MetricDefinitions.ReturnCost, returnCost.Value));
+            metrics.Add(MetricResult.Of(MetricDefinitions.ReturnCost, returnLeg.Cost));
+            metrics.Add(MetricResult.Of(MetricDefinitions.ReturnDistance, returnLeg.Distance));
+            metrics.Add(MetricResult.Of(MetricDefinitions.ReturnCharge, returnLeg.Charge));
         }
 
         metrics.Add(MetricResult.Of(MetricDefinitions.ChargeUsed,

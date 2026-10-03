@@ -106,13 +106,18 @@ public class FlightEvaluatorTests
         ]);
         MetricNames(evaluation).ShouldBe([
             MetricDefinitions.BatteryThresholdError.Name, MetricDefinitions.RemainingCapacity.Name,
-            MetricDefinitions.LandingError.Name, MetricDefinitions.ReturnCost.Name, MetricDefinitions.ChargeUsed.Name
+            MetricDefinitions.LandingError.Name, MetricDefinitions.ReturnCost.Name, MetricDefinitions.ReturnDistance.Name,
+            MetricDefinitions.ReturnCharge.Name, MetricDefinitions.ChargeUsed.Name
         ]);
         Metric(evaluation, MetricDefinitions.BatteryThresholdError).Value.ShouldBe(13.795689397158185, 1e-9);
         Metric(evaluation, MetricDefinitions.RemainingCapacity).Value.ShouldBe(613.1 / 30, 1e-9);
         Metric(evaluation, MetricDefinitions.LandingError).Value.ShouldBe(2.0017755103228247, 1e-9);
         Metric(evaluation, MetricDefinitions.ReturnCost).ShouldBe(
             new MetricResult(MetricDefinitions.ReturnCost, 0.9011413003709046, null, null));
+        var distance = Metric(evaluation, MetricDefinitions.ReturnDistance).Value;
+        var charge = Metric(evaluation, MetricDefinitions.ReturnCharge).Value;
+        (charge / distance).ShouldBe(0.9011413003709046, 1e-12);
+        distance.ShouldBeGreaterThan(250);
         evaluation.Metrics.Where(m => m.Passed != null).ShouldAllBe(m => m.Passed == true);
         evaluation.OverallResult(false).ShouldBe(FlightResult.Pass);
     }
@@ -134,7 +139,8 @@ public class FlightEvaluatorTests
         var evaluation = Evaluate("battery_rth", EvaluationSettings.None);
 
         MetricNames(evaluation).ShouldBe([
-            MetricDefinitions.LandingError.Name, MetricDefinitions.ReturnCost.Name, MetricDefinitions.ChargeUsed.Name
+            MetricDefinitions.LandingError.Name, MetricDefinitions.ReturnCost.Name, MetricDefinitions.ReturnDistance.Name,
+            MetricDefinitions.ReturnCharge.Name, MetricDefinitions.ChargeUsed.Name
         ]);
         evaluation.Findings.ShouldHaveSingleItem().Message.ShouldContain("battery threshold (SC-5) was not evaluated");
         evaluation.OverallResult(false).ShouldBe(FlightResult.Warnings);

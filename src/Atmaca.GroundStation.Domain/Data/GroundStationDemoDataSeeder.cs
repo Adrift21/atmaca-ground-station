@@ -8,6 +8,7 @@ using Atmaca.GroundStation.Flights;
 using Atmaca.GroundStation.Identity;
 using Atmaca.GroundStation.Metrics;
 using Atmaca.GroundStation.ParameterSets;
+using Atmaca.GroundStation.ParameterSets.Scripts;
 using Atmaca.GroundStation.Pilots;
 using Atmaca.GroundStation.SuccessCriteria;
 using Atmaca.GroundStation.TestSessions;
@@ -41,6 +42,8 @@ public class GroundStationDemoDataSeeder : ITransientDependency
     private readonly IRepository<SafetyParameterSet, Guid> _parameterSetRepository;
     private readonly IRepository<TestSession, Guid> _testSessionRepository;
     private readonly IRepository<FlightLog, Guid> _flightLogRepository;
+    private readonly IRepository<ConfigurationScript, Guid> _scriptRepository;
+    private readonly ConfigurationScriptGenerator _scriptGenerator;
     private readonly IdentityUserManager _userManager;
     private readonly IGuidGenerator _guidGenerator;
 
@@ -51,6 +54,8 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         IRepository<SafetyParameterSet, Guid> parameterSetRepository,
         IRepository<TestSession, Guid> testSessionRepository,
         IRepository<FlightLog, Guid> flightLogRepository,
+        IRepository<ConfigurationScript, Guid> scriptRepository,
+        ConfigurationScriptGenerator scriptGenerator,
         IdentityUserManager userManager,
         IGuidGenerator guidGenerator)
     {
@@ -60,6 +65,8 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         _parameterSetRepository = parameterSetRepository;
         _testSessionRepository = testSessionRepository;
         _flightLogRepository = flightLogRepository;
+        _scriptRepository = scriptRepository;
+        _scriptGenerator = scriptGenerator;
         _userManager = userManager;
         _guidGenerator = guidGenerator;
     }
@@ -118,6 +125,14 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         SetCreationTime(picnicV1, Tr(2026, 11, 28, 21, 10));
 
         await _parameterSetRepository.InsertManyAsync([ownerV1, ownerV2, ownerV3, ownerV4, parkV1, parkV2, picnicV1]);
+
+        // Scripts loaded on ATMACA-1 before the flights below, which are analysed with them (RAD P3). Guest – Picnic v1
+        // has none yet, so its page warns that it is not on the drone.
+        await _scriptRepository.InsertManyAsync([
+            DemoScript(ownerV3, drone, Tr(2026, 11, 8, 19, 30)),
+            DemoScript(ownerV4, drone, Tr(2026, 11, 22, 10, 0)),
+            DemoScript(parkV2, drone, Tr(2026, 11, 28, 13, 30))
+        ]);
 
         /* Pilots (mock-up "Pilots") */
 
@@ -188,7 +203,8 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             (344, FlightEventType.Disarm, null));
         AddEventNorthOfHome(f17, 120.0, FlightEventType.LinkLost, 85);
         AddMetrics(f17, (MetricDefinitions.FailsafeResponse, 0.6), (MetricDefinitions.LandingError, 1.8),
-            (MetricDefinitions.ReturnCost, 0.88), (MetricDefinitions.ChargeUsed, 900));
+            (MetricDefinitions.ReturnCost, 92.0 / 104), (MetricDefinitions.ReturnDistance, 104),
+            (MetricDefinitions.ReturnCharge, 92), (MetricDefinitions.ChargeUsed, 900));
 
         var f18 = NewFlight(log5, drone, 18, 2, Tr(2026, 11, 15, 12, 20), 10 * 60 + 2, 262, 30, 1690, FlightResult.Pass, NorthField)
             .LinkPilot(kaan.Id).LinkBattery(b1.Id).LinkTestSession(failsafeTrials.Id).UseParameterSet(ownerV3.Id);
@@ -198,7 +214,8 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             (602, FlightEventType.Disarm, null));
         AddEventNorthOfHome(f18, 210.0, FlightEventType.LinkLost, 240);
         AddMetrics(f18, (MetricDefinitions.FailsafeResponse, 0.5), (MetricDefinitions.LandingError, 2.2),
-            (MetricDefinitions.ReturnCost, 0.85), (MetricDefinitions.ChargeUsed, 1690));
+            (MetricDefinitions.ReturnCost, 224.0 / 262), (MetricDefinitions.ReturnDistance, 262),
+            (MetricDefinitions.ReturnCharge, 224), (MetricDefinitions.ChargeUsed, 1690));
 
         var log6 = AnalysedLog(drone, "LOG00006.TXT", Tr(2026, 11, 22, 17, 30), 13_610_000,
             framesLostPercent: 3.4, warning: "3.4 % of the frames could not be decoded.");
@@ -215,7 +232,8 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             (493.0, FlightEventType.RthStart, "BATTERY"), (576, FlightEventType.Landing, null),
             (588, FlightEventType.Disarm, null));
         AddMetrics(f20, (MetricDefinitions.BatteryThresholdError, 13.1), (MetricDefinitions.RemainingCapacity, 20.4),
-            (MetricDefinitions.LandingError, 2.0), (MetricDefinitions.ReturnCost, 0.93),
+            (MetricDefinitions.LandingError, 2.0), (MetricDefinitions.ReturnCost, 298.0 / 322),
+            (MetricDefinitions.ReturnDistance, 322), (MetricDefinitions.ReturnCharge, 298),
             (MetricDefinitions.ChargeUsed, 2387));
 
         var log8 = AnalysedLog(drone, "LOG00008.TXT", Tr(2026, 11, 28, 12, 0), 6_790_000);
@@ -327,7 +345,14 @@ public class GroundStationDemoDataSeeder : ITransientDependency
     {
         return new ReturnSettings(rthAltitude: rthAltitude, fenceReturnAltitude: fenceReturnAltitude,
             trackbackDistance: 300, slowdownAltitude: 10, landingSpeedHigh: 2.0, landingSpeedLow: 1.0,
-            failsafeMinDistance: 5, globalMaxAltitude: 120, easyMaxSpeed: easyMaxSpeed, easyMaxClimbRate: 2);
+            failsafeMinDistance: 5, globalMaxAltitude: 120, easyMaxSpeed: easyMaxSpeed, easyMaxClimbRate: 1);
+    }
+
+    private ConfigurationScript DemoScript(SafetyParameterSet set, Drone drone, DateTime generatedAt)
+    {
+        var script = _scriptGenerator.Generate(set, null, DemoFirmwareVersion, 0);
+        return new ConfigurationScript(_guidGenerator.Create(), set.Id, drone.Id, script.Template.FirmwareSeries, 0,
+            script.Text, script.Hash, generatedAt, "kaan");
     }
 
     private static void SetCreationTime(SafetyParameterSet set, DateTime time)

@@ -114,6 +114,7 @@ public class FlightAppService : GroundStationAppService, IFlightAppService
             LogFileName = log.FileName,
             LogStatus = log.Status,
             LogStatusMessage = log.StatusMessage,
+            ParameterSetChosenAtUpload = log.SafetyParameterSetId != null,
             Metrics = OrderByCatalogue(flight.Metrics)
                 .Select(m => new FlightMetricDto
                 {

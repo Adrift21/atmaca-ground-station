@@ -39,6 +39,7 @@ public class FlightLogAnalyser : DomainService
     private readonly IRepository<SafetyParameterSet, Guid> _parameterSetRepository;
     private readonly IRepository<Battery, Guid> _batteryRepository;
     private readonly IDataFilter _dataFilter;
+    private readonly LoadedParameterSetProvider _loadedSets;
 
     public FlightLogAnalyser(
         IRepository<Flight, Guid> flightRepository,
@@ -46,7 +47,8 @@ public class FlightLogAnalyser : DomainService
         ITelemetrySampleWriter sampleWriter,
         IRepository<SafetyParameterSet, Guid> parameterSetRepository,
         IRepository<Battery, Guid> batteryRepository,
-        IDataFilter dataFilter)
+        IDataFilter dataFilter,
+        LoadedParameterSetProvider loadedSets)
     {
         _flightRepository = flightRepository;
         _sampleRepository = sampleRepository;
@@ -54,6 +56,7 @@ public class FlightLogAnalyser : DomainService
         _parameterSetRepository = parameterSetRepository;
         _batteryRepository = batteryRepository;
         _dataFilter = dataFilter;
+        _loadedSets = loadedSets;
     }
 
     /// <param name="log">Loaded with its flights (includeDetails).</param>
@@ -106,6 +109,8 @@ public class FlightLogAnalyser : DomainService
                 await _sampleRepository.DeleteDirectAsync(s => s.FlightId == flight.Id);
             }
 
+            // The set chosen at upload, otherwise the version loaded on the drone when it flew (RAD P3).
+            flight.UseParameterSet(log.SafetyParameterSetId ?? await _loadedSets.FindLoadedAtAsync(log.DroneId, startTime));
             flight.SetSummary(summary.Duration, summary.MaxDistance, summary.MaxAltitude, summary.ConsumedMah);
             await _sampleWriter.InsertAsync(ToTelemetry(flight.Id, samples, segment).ToList());
 

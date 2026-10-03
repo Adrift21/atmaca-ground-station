@@ -88,7 +88,7 @@ public class Inav91ScriptTemplateTests
             "# Set: Guest - Picnic, v1, guest",
             "# Set saved: 2026-11-28 18:10 UTC by kaan",
             "# Target: INAV 9.1.x (template inav-9.1)",
-            "# Logic conditions 10-43 (34 slots)",
+            "# Logic conditions 10-46 (37 slots)",
             "# SHA-256 of the lines below this header:",
             "# " + script.Hash[..32],
             "# " + script.Hash[32..],
@@ -96,28 +96,28 @@ public class Inav91ScriptTemplateTests
         ]);
         ConfigurationScriptGenerator.BodyHash(script.Text).ShouldBe(script.Hash);
         script.Hash.Length.ShouldBe(64);
-        (script.FirstSlot, script.LastSlot).ShouldBe((10, 43));
+        (script.FirstSlot, script.LastSlot).ShouldBe((10, 46));
     }
 
     [Fact]
     public void Another_First_Slot_Moves_Every_Reference()
     {
         var at10 = Generate(DemoSets.OwnerField(), 10);
-        var at27 = Generate(DemoSets.OwnerField(), 27);
+        var at24 = Generate(DemoSets.OwnerField(), 24);
 
         var logic10 = LogicLines(at10.Text).ToList();
-        var logic27 = LogicLines(at27.Text).ToList();
-        logic27.Count.ShouldBe(logic10.Count);
-        logic27.Select(l => l.Slot).ShouldBe(logic10.Select(l => l.Slot + 17));
-        logic27.Select(l => l.Activator).ShouldBe(logic10.Select(l => l.Activator == -1 ? -1 : l.Activator + 17));
-        at27.Hash.ShouldNotBe(at10.Hash);
+        var logic24 = LogicLines(at24.Text).ToList();
+        logic24.Count.ShouldBe(logic10.Count);
+        logic24.Select(l => l.Slot).ShouldBe(logic10.Select(l => l.Slot + 14));
+        logic24.Select(l => l.Activator).ShouldBe(logic10.Select(l => l.Activator == -1 ? -1 : l.Activator + 14));
+        at24.Hash.ShouldNotBe(at10.Hash);
     }
 
     // ---------------------------------------------------------------- what the CLI accepts
 
     [Theory]
     [InlineData("picnic", 0)]
-    [InlineData("owner", 27)]
+    [InlineData("owner", 24)]
     public void Every_Line_Fits_The_INAV_CLI(string set, int firstSlot)
     {
         var text = Generate(Set(set), firstSlot).Text;
@@ -137,7 +137,7 @@ public class Inav91ScriptTemplateTests
 
     [Theory]
     [InlineData("picnic", 0)]
-    [InlineData("owner", 27)]
+    [InlineData("owner", 24)]
     public void Logic_Lines_Pass_The_Checks_Of_The_CLI_Parser(string set, int firstSlot)
     {
         var script = Generate(Set(set), firstSlot);
@@ -192,6 +192,8 @@ public class Inav91ScriptTemplateTests
         ["failsafe_procedure"] = v => v is "LAND" or "DROP" or "RTH" or "NONE",
         ["failsafe_min_distance"] = v => Int(v) is >= 0 and <= 65000,
         ["failsafe_min_distance_procedure"] = v => v is "LAND" or "DROP" or "RTH" or "NONE",
+        ["failsafe_throttle_low_delay"] = v => Int(v) is >= 0 and <= 300,
+        ["nav_mc_althold_throttle"] = v => v is "STICK" or "MID_STICK" or "HOVER",
         ["nav_manual_speed"] = v => Int(v) is >= 10 and <= 2000,
         ["nav_mc_manual_climb_rate"] = v => Int(v) is >= 10 and <= 2000,
         ["nav_max_altitude"] = v => Int(v) is >= 0 and <= 65000,
@@ -241,23 +243,36 @@ public class Inav91ScriptTemplateTests
         text.ShouldContain("\nset failsafe_procedure = RTH\n");
         text.ShouldContain("\nset failsafe_min_distance_procedure = LAND\n");
         text.ShouldNotContain("DROP\n");
+        // The descents in place hold the throttle low: an RC loss must never be taken for "landed" (JustDisarm).
+        text.ShouldContain("\nset failsafe_throttle_low_delay = 0\n");
     }
 
     [Fact]
-    public void Guest_Returns_Fly_At_The_Fence_Return_Altitude()
+    public void Guest_Returns_Climb_To_At_Least_The_Fence_Return_Altitude()
     {
+        // A1: AT_LEAST, so a battery or failsafe return at 20 m does not descend to 8 m on the way home.
         var script = Generate(DemoSets.GuestPicnic(), 0);
 
-        script.Text.ShouldContain("\nset nav_rth_altitude = 800\nset nav_rth_alt_mode = FIXED\n");
-        script.Notes.ShouldContain(n => n.Contains("fence-return altitude of 8 m"));
+        script.Text.ShouldContain("\nset nav_rth_altitude = 800\nset nav_rth_alt_mode = AT_LEAST\n");
+        script.Notes.ShouldContain(n => n.Contains("at least the fence-return altitude of 8 m"));
         Generate(DemoSets.OwnerField(), 0).Text.ShouldContain("\nset nav_rth_altitude = 3000\nset nav_rth_alt_mode = AT_LEAST\n");
+    }
+
+    [Theory]
+    [InlineData("picnic")]
+    [InlineData("owner")]
+    public void Easy_Mode_Holds_The_Altitude_With_A_Centred_Throttle(string set)
+    {
+        // SCN-01 step 5: the neutral point of altitude hold is the stick centre, not the stick position at the
+        // moment altitude hold engages (INAV default STICK).
+        Generate(Set(set), 0).Text.ShouldContain("\nset nav_mc_althold_throttle = MID_STICK\n");
     }
 
     // ---------------------------------------------------------------- errors (UC-24 exceptions)
 
     [Theory]
-    [InlineData(31, true)]   // 31 + 34 = 65 > 64
-    [InlineData(30, false)]
+    [InlineData(28, true)]   // 28 + 37 = 65 > 64
+    [InlineData(27, false)]
     [InlineData(-1, true)]
     public void Not_Enough_Free_Slots(int firstSlot, bool fails)
     {
@@ -269,8 +284,8 @@ public class Inav91ScriptTemplateTests
 
         var exception = Should.Throw<BusinessException>(() => Generate(DemoSets.GuestPicnic(), firstSlot));
         exception.Code.ShouldBe(GroundStationDomainErrorCodes.ScriptNotEnoughSlots);
-        exception.Data["Required"].ShouldBe(34);
-        exception.Data["LastAllowed"].ShouldBe(30);
+        exception.Data["Required"].ShouldBe(37);
+        exception.Data["LastAllowed"].ShouldBe(27);
     }
 
     [Theory]
@@ -313,24 +328,35 @@ public class Inav91ScriptTemplateTests
 
     private static InavLogicSimulator Fly(SafetyParameterSet set) => new(Generate(set, 10).Text);
 
+    /// <summary>
+    /// INAV's RC channel order seen by logic conditions (src/main/fc/rc_controls.h rc_alias, 1-based), independent
+    /// of the template's constants: the rcmap turns receiver CH3 (AETR) into channel 4.
+    /// </summary>
+    private static class InavRc
+    {
+        public const int Roll = 1, Pitch = 2, Yaw = 3, Throttle = 4;
+    }
+
     private static bool Returning(InavLogicSimulator drone) =>
         drone.Overrides.TryGetValue(RthChannel, out var value) && value == Inav91ScriptTemplate.RthChannelValue;
 
     /// <summary>Easy mode forced, sticks centred and the throttle held low: a descent in place.</summary>
     private static bool DescendingInPlace(InavLogicSimulator drone) =>
         drone.Overrides.GetValueOrDefault(Inav91ScriptTemplate.ModeSwitchChannel) == Inav91ScriptTemplate.EasyModeValue &&
-        drone.Overrides.GetValueOrDefault(Inav91ScriptTemplate.RollChannel) == Inav91ScriptTemplate.StickCentre &&
-        drone.Overrides.GetValueOrDefault(Inav91ScriptTemplate.PitchChannel) == Inav91ScriptTemplate.StickCentre &&
-        drone.Overrides.GetValueOrDefault(Inav91ScriptTemplate.ThrottleChannel) == Inav91ScriptTemplate.ThrottleLow;
+        drone.Overrides.GetValueOrDefault(InavRc.Roll) == Inav91ScriptTemplate.StickCentre &&
+        drone.Overrides.GetValueOrDefault(InavRc.Pitch) == Inav91ScriptTemplate.StickCentre &&
+        drone.Overrides.GetValueOrDefault(InavRc.Throttle) == Inav91ScriptTemplate.ThrottleLow &&
+        !drone.Overrides.ContainsKey(InavRc.Yaw);
 
     private static bool NoOverride(InavLogicSimulator drone) => drone.Overrides.Count == 0;
 
     /// <summary>Easy mode and low throttle, but the pilot keeps the roll and pitch sticks (UC-08 step 4).</summary>
     private static bool LandingWithPilotCorrection(InavLogicSimulator drone) =>
         drone.Overrides.GetValueOrDefault(Inav91ScriptTemplate.ModeSwitchChannel) == Inav91ScriptTemplate.EasyModeValue &&
-        drone.Overrides.GetValueOrDefault(Inav91ScriptTemplate.ThrottleChannel) == Inav91ScriptTemplate.ThrottleLow &&
-        !drone.Overrides.ContainsKey(Inav91ScriptTemplate.RollChannel) &&
-        !drone.Overrides.ContainsKey(Inav91ScriptTemplate.PitchChannel);
+        drone.Overrides.GetValueOrDefault(InavRc.Throttle) == Inav91ScriptTemplate.ThrottleLow &&
+        !drone.Overrides.ContainsKey(InavRc.Roll) &&
+        !drone.Overrides.ContainsKey(InavRc.Pitch) &&
+        !drone.Overrides.ContainsKey(InavRc.Yaw);
 
     [Fact]
     public void Landing_Button_Lands_In_Place_With_Pilot_Correction()
@@ -423,6 +449,118 @@ public class Inav91ScriptTemplateTests
     }
 
     [Fact]
+    public void Horizontal_And_Altitude_Breach_Together_Return_First_And_Then_Descend()
+    {
+        // A1 with AT_LEAST: the return keeps the breach altitude (RTH outranks Easy in INAV), the descent in place
+        // follows once the drone is inside R − m. Guest – Park: R 50 m, H 30 m, m 15 m.
+        var drone = Fly(DemoSets.GuestPark());
+        drone.HomeDistance = 55;
+        drone.Altitude = 3300;
+        drone.Run(1100);
+        Returning(drone).ShouldBeTrue("both latches set: the RTH switch is held");
+        DescendingInPlace(drone).ShouldBeTrue("the descent overrides are set too, but NAV RTH outranks the Easy box");
+
+        drone.HomeDistance = 40;
+        drone.Run(1000);
+        Returning(drone).ShouldBeTrue("between R − m and R the return continues");
+
+        drone.HomeDistance = 34;
+        drone.Run(40);
+        Returning(drone).ShouldBeFalse("released inside R − m");
+        DescendingInPlace(drone).ShouldBeTrue("still above H − m = 15 m: now the drone descends in place");
+
+        drone.Altitude = 1600;
+        drone.Run(1000);
+        DescendingInPlace(drone).ShouldBeTrue();
+
+        drone.Altitude = 1450;
+        drone.Run(40);
+        NoOverride(drone).ShouldBeTrue("inside the release boundary: the guest flies in Easy mode");
+
+        drone.HomeDistance = 45;
+        drone.Altitude = 2500;
+        drone.Run(3000);
+        NoOverride(drone).ShouldBeTrue("no new breach inside R and H");
+    }
+
+    [Fact]
+    public void A_Failsafe_Releases_The_Descent_In_Place_Until_The_Pilot_Takes_Over()
+    {
+        // A9 / NFR-R2: during a failsafe the failsafe procedure flies; the sticks are not overridden, so the stick
+        // check of INAV (roll, pitch, yaw) ends the failsafe when the link returns.
+        var drone = Fly(DemoSets.GuestPark());
+        drone.HomeDistance = 40;
+        drone.Altitude = 3300;
+        drone.Run(1100);
+        DescendingInPlace(drone).ShouldBeTrue("altitude breach");
+
+        drone.Failsafe = true;
+        drone.Run(40);
+        foreach (var channel in new[]
+                 {
+                     InavRc.Roll, InavRc.Pitch, InavRc.Yaw, InavRc.Throttle, Inav91ScriptTemplate.ModeSwitchChannel
+                 })
+        {
+            drone.Overrides.ContainsKey(channel).ShouldBeFalse($"CH{channel} is free during the failsafe");
+        }
+
+        drone.Failsafe = false; // the pilot moved a stick: INAV ends the failsafe
+        drone.Run(40);
+        DescendingInPlace(drone).ShouldBeTrue("the fence latch is still set: the descent resumes");
+    }
+
+    [Fact]
+    public void A_Failsafe_Also_Pauses_The_Critical_Landing_And_The_Landing_Button()
+    {
+        var drone = Fly(DemoSets.GuestPark());
+        drone.Altitude = 1500;
+        drone.CellVoltage = 320;
+        drone.Channels[LandingButton] = 2000;
+        drone.Run(5200);
+        DescendingInPlace(drone).ShouldBeTrue();
+
+        drone.Failsafe = true;
+        drone.Run(40);
+        drone.Overrides.Keys.ToArray().ShouldBe([RthChannel], "only the RTH switch is held off, which the failsafe RTH ignores");
+
+        drone.Failsafe = false;
+        drone.Run(40);
+        DescendingInPlace(drone).ShouldBeTrue("latched: the landing continues after the failsafe");
+    }
+
+    [Fact]
+    public void While_Disarmed_SB_Is_Held_In_Normal_So_The_Drone_Can_Arm_With_SB_On_Easy()
+    {
+        // Found in INAV 9.1 SITL: arming is refused while NAV POSHOLD (part of Easy) is selected.
+        var drone = Fly(DemoSets.GuestPark());
+        drone.Armed = false;
+        drone.Channels[LandingButton] = 2000; // even with a landing request on the ground
+        drone.Run(40);
+        drone.Overrides[Inav91ScriptTemplate.ModeSwitchChannel].ShouldBe(Inav91ScriptTemplate.NormalModeValue);
+
+        drone.Armed = true;
+        drone.Reset();
+        drone.Channels[LandingButton] = 1000;
+        drone.Run(40);
+        NoOverride(drone).ShouldBeTrue("armed: SB selects Easy again");
+    }
+
+    [Theory]
+    [InlineData("picnic")]
+    [InlineData("owner")]
+    public void The_Yaw_Stick_Is_Never_Overridden(string set)
+    {
+        // Found in INAV 9.1 SITL: LC channel 3 is the yaw stick, not the throttle (receiver CH3 with AETR).
+        var overridden = LogicLines(Generate(Set(set), 0).Text)
+            .Where(l => l.Values[3] == 38)
+            .Select(l => l.Values[5])
+            .ToList();
+
+        overridden.ShouldContain(InavRc.Throttle);
+        overridden.ShouldNotContain(InavRc.Yaw);
+    }
+
+    [Fact]
     public void Throttle_Is_Never_Held_Low_Without_Altitude_Hold()
     {
         // If the mode switch did not give altitude hold, a low throttle would stop the motors.
@@ -432,7 +570,7 @@ public class Inav91ScriptTemplateTests
         drone.Run(1100);
 
         drone.Overrides.GetValueOrDefault(Inav91ScriptTemplate.ModeSwitchChannel).ShouldBe(Inav91ScriptTemplate.EasyModeValue);
-        drone.Overrides.ContainsKey(Inav91ScriptTemplate.ThrottleChannel).ShouldBeFalse();
+        drone.Overrides.ContainsKey(InavRc.Throttle).ShouldBeFalse();
     }
 
     [Fact]

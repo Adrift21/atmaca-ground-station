@@ -119,6 +119,32 @@ public abstract class ParameterSetAppServiceTests<TStartupModule> : GroundStatio
     }
 
     [Fact]
+    public async Task Sets_And_Pilots_Warn_While_The_Latest_Version_Is_Not_On_The_Drone()
+    {
+        // Demo scripts: Owner – Field v4 and Guest – Park v2 are on ATMACA-1, Guest – Picnic v1 has no script yet.
+        var list = (await _setAppService.GetListAsync()).Items;
+        list.Single(s => s.Name == "Owner – Field").Drones.ShouldHaveSingleItem().LoadedVersion.ShouldBe(4);
+        list.Single(s => s.Name == "Guest – Park").Drones.Single().LoadedVersion.ShouldBe(2);
+        var picnic = list.Single(s => s.Name == "Guest – Picnic").Drones.Single();
+        (picnic.DroneName, picnic.LoadedVersion).ShouldBe(("ATMACA-1", null));
+
+        // A new version is not on the drone until its script is generated.
+        var park = await LatestAsync("Guest – Park");
+        park.Values.RadiusR = 55;
+        var v3 = await _setAppService.CreateVersionAsync(park.Id, park.Values);
+        v3.Drones.Single().LoadedVersion.ShouldBe(2);
+
+        var pilots = (await GetRequiredService<Pilots.IPilotAppService>().GetListAsync(new Pilots.GetPilotListInput())).Items;
+        var elif = pilots.Single(p => p.Name == "elif");
+        elif.ParameterSetVersion.ShouldBe(3, "pilots move to the new version");
+        elif.ParameterSetDrones.Single().LoadedVersion.ShouldBe(2);
+
+        var drone = (await _scriptAppService.GetOptionsAsync(v3.Id)).Drones.Single();
+        await _scriptAppService.GenerateAsync(v3.Id, new GenerateConfigurationScriptDto { DroneId = drone.Id, FirmwareVersion = "9.1.0", FirstSlot = 0 });
+        (await _setAppService.GetAsync(v3.Id)).Drones.Single().LoadedVersion.ShouldBe(3);
+    }
+
+    [Fact]
     public async Task Suggest_K_Is_The_Median_Of_The_Analysed_Return_Costs()
     {
         // Demo flights #17 (0.88), #18 (0.85) and #20 (0.93) flew RTH segments with 3000 mAh batteries.
@@ -126,7 +152,10 @@ public abstract class ParameterSetAppServiceTests<TStartupModule> : GroundStatio
 
         suggestion.Median.ShouldBe(0.88);
         suggestion.Flights.Select(f => f.Number).ShouldBe([20, 18, 17]);
-        (suggestion.Min, suggestion.Max).ShouldBe((0.85, 0.93));
+        (Math.Round(suggestion.Min!.Value, 2), Math.Round(suggestion.Max!.Value, 2)).ShouldBe((0.85, 0.93));
+
+        // Mock-up "Suggest k": RTH distance and charge used per flight.
+        suggestion.Flights.Select(f => (f.ReturnDistance, f.ReturnCharge)).ShouldBe([(322.0, 298.0), (262.0, 224.0), (104.0, 92.0)]);
         suggestion.DroneName.ShouldBe("ATMACA-1");
 
         // 23.0.E2: another battery type has no flights, so k is not suggested.
@@ -143,7 +172,7 @@ public abstract class ParameterSetAppServiceTests<TStartupModule> : GroundStatio
         var options = await _scriptAppService.GetOptionsAsync(picnic.Id);
         options.Violations.ShouldBeEmpty();
         options.Templates.ShouldHaveSingleItem().FirmwareSeries.ShouldBe("9.1");
-        options.Templates[0].SlotCount.ShouldBe(34);
+        options.Templates[0].SlotCount.ShouldBe(37);
         var drone = options.Drones.ShouldHaveSingleItem();
         drone.FirmwareVersion.ShouldBe("9.1.0");
         drone.TemplateId.ShouldBe("inav-9.1");
@@ -155,12 +184,12 @@ public abstract class ParameterSetAppServiceTests<TStartupModule> : GroundStatio
 
         script.IsNew.ShouldBeTrue();
         script.HashVerified.ShouldBeTrue();
-        (script.FirstSlot, script.LastSlot, script.SlotCount).ShouldBe((10, 43, 34));
+        (script.FirstSlot, script.LastSlot, script.SlotCount).ShouldBe((10, 46, 37));
         script.Firmware.ShouldBe("INAV 9.1.x");
         script.GeneratedBy.ShouldBe("admin");
         script.Text.ShouldStartWith("# ATMACA configuration script - paste into the INAV CLI\n# Set: Guest - Picnic, v1, guest\n");
         script.Text.ShouldEndWith("\nsave\n");
-        script.Explanations.Select(e => e.Slot).ShouldBe(Enumerable.Range(10, 34));
+        script.Explanations.Select(e => e.Slot).ShouldBe(Enumerable.Range(10, 37));
         script.Notes.ShouldNotBeEmpty();
         script.PreviousScriptId.ShouldBeNull();
 
@@ -170,7 +199,7 @@ public abstract class ParameterSetAppServiceTests<TStartupModule> : GroundStatio
 
         var stored = await _scriptAppService.GetAsync(script.Id);
         stored.Text.ShouldBe(script.Text);
-        stored.Explanations.Count.ShouldBe(34);
+        stored.Explanations.Count.ShouldBe(37);
 
         var file = await _scriptAppService.GetFileAsync(script.Id);
         file.FileName.ShouldBe("ATMACA_Guest-Picnic_v1_inav9.1_lc10.txt");
@@ -217,6 +246,6 @@ public abstract class ParameterSetAppServiceTests<TStartupModule> : GroundStatio
         var slots = await Should.ThrowAsync<BusinessException>(() => _scriptAppService.GenerateAsync(owner.Id,
             new GenerateConfigurationScriptDto { DroneId = drone.Id, FirmwareVersion = "9.1", FirstSlot = 50 }));
         slots.Code.ShouldBe(GroundStationDomainErrorCodes.ScriptNotEnoughSlots);
-        slots.Data["Required"].ShouldBe(37);
+        slots.Data["Required"].ShouldBe(40);
     }
 }

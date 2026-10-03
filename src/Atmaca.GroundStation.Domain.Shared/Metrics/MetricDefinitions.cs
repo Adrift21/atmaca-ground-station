@@ -44,6 +44,14 @@ public static class MetricDefinitions
     public static readonly MetricDefinition ReturnCost =
         new(MetricNames.ReturnCost, null, "mAh/m", ThresholdComparison.None, null);
 
+    /// <summary>Horizontal distance of the RTH return leg that <see cref="ReturnCost"/> is computed from.</summary>
+    public static readonly MetricDefinition ReturnDistance =
+        new(MetricNames.ReturnDistance, null, "m", ThresholdComparison.None, null);
+
+    /// <summary>Charge used on the RTH return leg that <see cref="ReturnCost"/> is computed from.</summary>
+    public static readonly MetricDefinition ReturnCharge =
+        new(MetricNames.ReturnCharge, null, "mAh", ThresholdComparison.None, null);
+
     public static readonly MetricDefinition ChargeUsed =
         new(MetricNames.ChargeUsed, null, "mAh", ThresholdComparison.None, null);
 
@@ -52,7 +60,7 @@ public static class MetricDefinitions
         HoverDriftRms, HoverDriftMax, AltitudeHoldRms, HoverSegmentDuration,
         FenceResponse, FenceOvershootHorizontal, FenceOvershootVertical,
         BatteryThresholdError, RemainingCapacity, LandingError, FailsafeResponse,
-        ReturnCost, ChargeUsed
+        ReturnCost, ReturnDistance, ReturnCharge, ChargeUsed
     ];
 
     public static MetricDefinition? Find(string name)

@@ -45,6 +45,11 @@ public sealed class InavLogicSimulator
     /// <summary>The navigation holds the altitude (Easy, RTH …).</summary>
     public bool AltitudeControl { get; set; } = true;
 
+    /// <summary>The failsafe phase is not idle (RC link lost, failsafe RTH or landing until the pilot takes over).</summary>
+    public bool Failsafe { get; set; }
+
+    public bool Armed { get; set; } = true;
+
     /// <summary>Raw RC channel values by 1-based channel number (default 1500).</summary>
     public Dictionary<int, int> Channels { get; } = new();
 
@@ -145,7 +150,9 @@ public sealed class InavLogicSimulator
             5 => CellVoltage,
             7 => MahDrawn,
             12 => Altitude,
+            17 => Armed ? 1 : 0,
             19 => AltitudeControl ? 1 : 0,
+            24 => Failsafe ? 1 : 0,
             _ => throw new NotSupportedException($"Flight operand {value} is not simulated.")
         },
         4 => _value[value],

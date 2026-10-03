@@ -74,6 +74,23 @@ else
         <div class="gs-result gs-mb">@L["ParameterSetEditor:ReadOnlyRole"]</div>
     }
 
+    @if (!IsNew && Set!.IsLatest)
+    {
+        @foreach (var drone in Set.Drones.Where(d => d.LoadedVersion != Set.Version))
+        {
+            <div class="gs-result warn gs-mb">
+                @if (drone.LoadedVersion == null)
+                {
+                    @L["ParameterSetEditor:NotLoaded", Set.Version, drone.DroneName]
+                }
+                else
+                {
+                    @L["ParameterSetEditor:OlderLoaded", Set.Version, drone.DroneName, drone.LoadedVersion, GsFormat.Date(Local(drone.LoadedAt!.Value))]
+                }
+            </div>
+        }
+    }
+
     @if (Violations.Count > 0)
     {
         <div class="gs-error-box gs-mb" role="alert">
@@ -177,7 +194,9 @@ else
                             Hint="@Between(SafetyParameterLimits.EasyMaxSpeedMin, SafetyParameterLimits.EasyMaxSpeedMax, "m/s")"
                             @bind-Value="Values.EasyMaxSpeed" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.EasyMaxSpeed)" ReadOnly="@(!Editable)" />
             <ParameterField Field="@SafetyParameterFields.EasyMaxClimbRate" Label="@L["ParameterSetEditor:EasyMaxClimbRate"]" Unit="m/s"
-                            Hint="@Between(SafetyParameterLimits.EasyMaxClimbRateMin, SafetyParameterLimits.EasyMaxClimbRateMax, "m/s")"
+                            Hint="@(Type == PilotType.Guest
+                                      ? L["ParameterSetEditor:GuestClimbRateHint", Values.LandingSpeedLow.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)]
+                                      : Between(SafetyParameterLimits.EasyMaxClimbRateMin, SafetyParameterLimits.EasyMaxClimbRateMax, "m/s"))"
                             @bind-Value="Values.EasyMaxClimbRate" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.EasyMaxClimbRate)" ReadOnly="@(!Editable)" />
         </div>
     </div>
@@ -253,7 +272,9 @@ else
                         <th>@L["SuggestK:Flight"]</th>
                         <th>@L["SuggestK:Date"]</th>
                         <th>@L["SuggestK:Battery"]</th>
-                        <th>@L["SuggestK:K"]</th>
+                        <th class="gs-num">@L["SuggestK:Distance"]</th>
+                        <th class="gs-num">@L["SuggestK:Charge"]</th>
+                        <th class="gs-num">@L["SuggestK:K"]</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -263,7 +284,9 @@ else
                             <td><a href="@($"/flights/{flight.Number}")" target="_blank">#@flight.Number</a></td>
                             <td>@GsFormat.DateTime(Local(flight.StartTime))</td>
                             <td>@(flight.BatteryLabel ?? "–")</td>
-                            <td>@K(flight.ReturnCost)</td>
+                            <td class="gs-num">@(flight.ReturnDistance == null ? "–" : $"{flight.ReturnDistance.Value:0} m")</td>
+                            <td class="gs-num">@(flight.ReturnCharge == null ? "–" : $"{flight.ReturnCharge.Value:0} mAh")</td>
+                            <td class="gs-num">@K(flight.ReturnCost)</td>
                         </tr>
                     }
                 </tbody>

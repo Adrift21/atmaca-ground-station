@@ -62,6 +62,10 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   ayar: `GroundStation:BlobStorage:BasePath`); SHA-256 ile aynı dosyanın ikinci kez yüklenmesi engellenir ve her yeniden
   analizden önce dosyanın değişmediği kontrol edilir. Başarısız analiz mevcut uçuşları değiştirmez (NFR-R8).
 - Analiz katmanı ayrı projede: `src/Atmaca.GroundStation.Analysis` (ABP'siz, saf fonksiyonlar) ve testleri.
+- **Hangi set ile değerlendirilir?** Yüklemede varsayılan “Automatic”: her uçuş, o drone için uçuştan önce üretilen son
+  script'in set sürümüyle değerlendirilir (drone'da o an yüklü olan; her yeniden analizde yeniden belirlenir). Başka bir
+  set yüklüyse formda seçilebilir. Uçuş sayfası hangisinin kullanıldığını yazar. Set ve Pilotlar sayfaları, setin son
+  sürümü drone'a henüz yüklenmemişse (script'i üretilmemişse) “not on ATMACA-1” uyarısı gösterir.
 
 ## Olaylar ve metrikler (UC-19, SC-2 … SC-6)
 - `Analysis/Metrics/FlightMetrics` = `tools/metrics_ref.py`'nin birebir portu (aynı kurallar, aynı 1e-9 toleransı).
@@ -106,7 +110,10 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   söyler (NFR-U6). Kurallar: `Domain/ParameterSets/SafetyParameterSetValidator.cs`, aralıklar:
   `Domain.Shared/ParameterSets/SafetyParameterLimits.cs`.
 - **Suggest k**: aynı drone ve aynı nominal kapasiteli bataryayla uçulmuş, analizde RTH dönüş maliyeti (k) ölçülmüş
-  uçuşların medyanı; 3'ten az uçuş varsa önerilmez (23.0.E2).
+  uçuşların medyanı; 3'ten az uçuş varsa önerilmez (23.0.E2). Pencere mock-up'taki gibi uçuş başına RTH mesafesini,
+  harcanan şarjı ve k'yı gösterir (analiz üçünü de metrik olarak saklar).
+- Misafir setlerinde Easy dikey hız sınırı varsayılan 1 m/s'dir ve “landing speed low” değerini aşamaz (yerinde iniş
+  bu hızla yapılır); sahip setinde varsayılan 2 m/s.
 - **Generate script**: INAV sürümü + ilk boş logic slot seçilir, set yeniden doğrulanır, sürüme ait şablon
   uygulanır, script kaydedilir (kim/ne zaman), kopyalanır veya `.txt` indirilir; “Show differences” bir önceki
   script'le farkı gösterir. Aynı set sürümü + firmware + slot her zaman bayt bayt aynı script'i üretir (NFR-R9),
@@ -121,17 +128,28 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
     Kritik hücre voltajı 5 s sürerse olduğu yerde iner (dönüşlerden ve RTH anahtarından önce gelir, NFR-R2).
   - İniş düğmesi SE (UC-08): INAV 9.1'de iniş modu olmadığı için script'te; otomatik dönüşü durdurur, iptal edilince
     dönüş devam eder. İnişler Easy modun tırmanma/alçalma sınırıyla yapılır; yere değince iniş algılayıcısı disarm eder.
+  - Failsafe sırasında (RC bağlantısı koptuğunda) yerinde alçalmalar durur ve failsafe RTH uçar; bağlantı dönünce
+    pilot roll, pitch veya yaw çubuğunu oynatarak kontrolü alır, kilitler hâlâ kuruluysa alçalma sonra devam eder.
+  - Easy: ortadaki gaz çubuğu irtifayı tutar (`nav_mc_althold_throttle = MID_STICK`). INAV, NAV POSHOLD seçiliyken
+    arm etmediği için script drone disarm iken SB'yi NORMAL'de tutar; pilot SB EASY'deyken arm eder.
+  - Logic condition'lar RC kanallarını INAV sırasıyla numaralar: 1 roll, 2 pitch, 3 yaw, **4 throttle** (AETR'de
+    alıcı CH3), 5+ = CH5+.
   - Misafir setinde SC anahtarı yok sayılır (çit ve batarya dönüşü kapatılamaz, NFR-R5); sahip setinde SC:
     FENCE ON / OFF / CANCEL (UC-13). Kanal haritası script'in başında ve sayfasında yazar.
-  - INAV'da tek RTH irtifası var: misafir setinde tüm dönüşler fence-return irtifasında uçar, sahip setinde çit dönüşü
-    RTH irtifasında. **RAD'den sapmalar** (bu ve diğer adımlar): `docs/rad-deviations.md`.
+  - INAV'da tek RTH irtifası var (`AT_LEAST`): misafir setinde her dönüş en az fence-return irtifasına çıkar, daha
+    yüksekteyse irtifasını korur (yolda alçalmaz); sahip setinde RTH irtifası. **RAD'den sapmalar** (bu ve diğer
+    adımlar): `docs/rad-deviations.md`.
 - Testler: `Domain.Tests/ParameterSets` – kurallar, golden dosyalar (`Scripts/Golden/inav-9.1/*.txt`),
   CLI kısıtları (ASCII, satır ≤ 63 karakter: INAV CLI 64 karakterden sonrasını atar), INAV 9.1 ayar sınırları ve
   `InavLogicSimulator` ile çit, batarya, kritik voltaj, iniş düğmesi ve iptal senaryoları. Golden dosyayı bilerek değiştirmek için:
   `ATMACA_UPDATE_GOLDEN=1 dotnet test test/Atmaca.GroundStation.Domain.Tests` ve farkı inceleyin.
 - **SITL kontrolü** (`tools/sitl_paste.py`): INAV Configurator paketindeki `inav_SITL.exe` çalıştırılır, script
   CLI'a yapıştırılır, `logic`/`get` ile geri okunur. Golden script'ler INAV 9.1.0 SITL'de hatasız kabul edildi
-  (kaydet + yeniden başlat dahil). Uçuş davranışı yine de pervanesiz tezgâh testinde doğrulanmalı (NFR-R7).
+  (kaydet + yeniden başlat dahil).
+- **SITL uçuş kontrolü** (`tools/sitl_hitl_check.py <script.txt> --sitl <klasör>`): SITL'i başlatır, script'i yükler ve
+  sahte bir simülatörle (HITL arayüzü, fizik yok) arm, çit alçalması, RC kaybı/geri dönüşü ve çift ihlal senaryolarını
+  gerçek INAV koduyla çalıştırıp kanal değerlerini ve modları yazdırır. Uçuş davranışı yine de pervanesiz tezgâh
+  testinde doğrulanmalı (NFR-R7).
 
 ## Test oturumları ve başarı kriterleri (UC-22, Tablo 1)
 - **Test Sessions** → “+ New session”: ad, tarih ve saat aralığı, saha, gözlemci, kayıtçı, rüzgâr/hamle, sıcaklık,

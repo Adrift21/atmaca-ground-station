@@ -849,3 +849,6 @@ pre.gs-script-diff .same { color: #8A93A6; }
 .gs-objective-result { white-space: nowrap; color: #4A5368; }
 
 .gs-criteria td:nth-child(3) { font-size: 12.5px; }
+
+.gs-warn-text { color: #8A5A00; }
+.gs-block { display: block; margin-top: 2px; }

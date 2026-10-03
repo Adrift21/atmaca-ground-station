@@ -1,0 +1,19 @@
+@inherits GroundStationComponentBase
+@using Atmaca.GroundStation.ParameterSets
+
+@* "Not on the drone" tag: the version is not the one the drone's last configuration script was generated from (RAD P3). *@
+@foreach (var drone in Drones.Where(d => d.LoadedVersion != Version))
+{
+    <span class="gs-tag warn" title="@Title(drone)">@L["LoadStatus:NotOnDrone", drone.DroneName]</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<ParameterSetLoadDto> Drones { get; set; } = [];
+
+    /// <summary>The version that should be on the drone.</summary>
+    [Parameter, EditorRequired] public int Version { get; set; }
+
+    private string Title(ParameterSetLoadDto drone) => drone.LoadedVersion == null
+        ? L["LoadStatus:NoScript", Version, drone.DroneName]
+        : L["LoadStatus:OlderScript", Version, drone.DroneName, drone.LoadedVersion];
+}

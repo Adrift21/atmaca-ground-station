@@ -2,18 +2,21 @@
 # Set: Guest - Picnic, v1, guest
 # Set saved: 2026-11-28 18:10 UTC by kaan
 # Target: INAV 9.1.x (template inav-9.1)
-# Logic conditions 10-43 (34 slots)
+# Logic conditions 10-46 (37 slots)
 # SHA-256 of the lines below this header:
-# b1f8fbc0e1adabda4c6d4769ec494058
-# b36f65a46ff72bf759f142227d550b0e
+# 64af511922b6d9024cb34dab049b729d
+# 7dc25b8487c27454b1c3d275c36bf941
 #
 # --- channel map (check against the EdgeTX models) ---
 # CH1-4 AETR, CH6 SB (EASY low), CH7 SC,
 # CH8 SD (RTH high), CH9 SE (landing high)
+# Logic RC numbers are INAV's: 1 roll 2 pitch 3 yaw
+# 4 throttle (= CH3 with AETR), 5 and up = CH5 and up
 # --- return to home (UC-09) ---
-# Guest: every return flies at the fence-return altitude.
+# Guest: every return climbs to at least the fence-return
+# altitude and never descends on the way home.
 set nav_rth_altitude = 800
-set nav_rth_alt_mode = FIXED
+set nav_rth_alt_mode = AT_LEAST
 set nav_rth_climb_first = ON
 set nav_rth_trackback_mode = ON
 set nav_rth_trackback_distance = 300
@@ -29,9 +32,13 @@ set nav_land_maxalt_vspd = 200
 set failsafe_procedure = RTH
 set failsafe_min_distance = 500
 set failsafe_min_distance_procedure = LAND
+# No disarm for a low throttle: descents hold it low.
+set failsafe_throttle_low_delay = 0
 # --- limits: Easy mode, altitude ceiling, battery ---
+# Easy: a centred throttle stick holds the altitude.
+set nav_mc_althold_throttle = MID_STICK
 set nav_manual_speed = 400
-set nav_mc_manual_climb_rate = 200
+set nav_mc_manual_climb_rate = 100
 set nav_max_altitude = 12000
 set vbat_min_cell_voltage = 330
 # --- guest fence: R 40 m, H 20 m, m 10 m ---
@@ -94,18 +101,25 @@ logic 35 1 34 38 0 8 0 2000 0
 # LC 36: while LC 32: CH8 = 1000 (no RTH)
 logic 36 1 32 38 0 8 0 1000 0
 # --- descent in place: Easy, throttle low ---
-# LC 37: LC 17 or LC 29: hold position
-logic 37 1 -1 8 4 17 4 29 0
-# LC 38: while LC 37: CH1 = 1500 (roll)
-logic 38 1 37 38 0 1 0 1500 0
-# LC 39: while LC 37: CH2 = 1500 (pitch)
-logic 39 1 37 38 0 2 0 1500 0
-# LC 40: LC 37 or LC 30: descend
-logic 40 1 -1 8 4 37 4 30 0
-# LC 41: while LC 40: CH6 = 1000 (EASY)
-logic 41 1 40 38 0 6 0 1000 0
-# LC 42: LC 40 and altitude hold active
-logic 42 1 -1 7 4 40 2 19 0
-# LC 43: while LC 42: CH3 = 1000 (descend)
-logic 43 1 42 38 0 3 0 1000 0
+# LC 37: no failsafe
+logic 37 1 -1 12 2 24 0 0 0
+# LC 38: LC 17 or LC 29: hold position
+logic 38 1 37 8 4 17 4 29 0
+# LC 39: while LC 38: roll = 1500
+logic 39 1 38 38 0 1 0 1500 0
+# LC 40: while LC 38: pitch = 1500
+logic 40 1 38 38 0 2 0 1500 0
+# LC 41: LC 38 or LC 30: descend
+logic 41 1 37 8 4 38 4 30 0
+# LC 42: while LC 41: CH6 = 1000 (EASY)
+logic 42 1 41 38 0 6 0 1000 0
+# LC 43: LC 41 and altitude hold active
+logic 43 1 -1 7 4 41 2 19 0
+# LC 44: while LC 43: throttle = 1000 (descend)
+logic 44 1 43 38 0 4 0 1000 0
+# --- arming with SB on EASY ---
+# LC 45: not armed
+logic 45 1 -1 12 2 17 0 0 0
+# LC 46: while LC 45: CH6 = 1500 (NORMAL)
+logic 46 1 45 38 0 6 0 1500 0
 save

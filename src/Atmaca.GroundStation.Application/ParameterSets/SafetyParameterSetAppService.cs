@@ -23,6 +23,8 @@ public class SafetyParameterSetAppService : GroundStationAppService, ISafetyPara
     /// <summary>UC-23 23.0.E2.</summary>
     public const int MinimumFlightsForReturnCost = 3;
 
+    private ParameterSetLoadQuery LoadQuery => LazyServiceProvider.LazyGetRequiredService<ParameterSetLoadQuery>();
+
     private readonly IRepository<SafetyParameterSet, Guid> _parameterSetRepository;
     private readonly IRepository<ConfigurationScript, Guid> _scriptRepository;
     private readonly IRepository<Pilot, Guid> _pilotRepository;
@@ -57,6 +59,7 @@ public class SafetyParameterSetAppService : GroundStationAppService, ISafetyPara
         // A handful of sets with a few versions each: grouping in memory is simpler than SQL window functions.
         var versions = await _parameterSetRepository.GetListAsync();
         var pilots = await _pilotRepository.GetListAsync(p => p.SafetyParameterSetId != null);
+        var loads = await LoadQuery.GetAsync();
 
         var items = versions
             .GroupBy(v => v.Name)
@@ -74,7 +77,8 @@ public class SafetyParameterSetAppService : GroundStationAppService, ISafetyPara
                     RadiusR = latest.FenceRule.RadiusR,
                     AltitudeH = latest.FenceRule.AltitudeH,
                     RthAltitude = latest.ReturnSettings.RthAltitude,
-                    UpdatedAt = latest.CreationTime
+                    UpdatedAt = latest.CreationTime,
+                    Drones = loads(latest.Name)
                 };
             })
             .OrderBy(s => s.Type).ThenBy(s => s.Name, StringComparer.CurrentCulture)
@@ -106,7 +110,8 @@ public class SafetyParameterSetAppService : GroundStationAppService, ISafetyPara
             CreatedAt = set.CreationTime,
             CreatedBy = await GetUserNameAsync(set.CreatorId),
             Values = ToValues(set.FenceRule, set.BatteryRthRule, set.ReturnSettings),
-            AssignedPilots = AssignedTo(pilots, versionIds.ToHashSet())
+            AssignedPilots = AssignedTo(pilots, versionIds.ToHashSet()),
+            Drones = (await LoadQuery.GetAsync())(set.Name)
         };
 
         foreach (var version in versions)
@@ -177,7 +182,9 @@ public class SafetyParameterSetAppService : GroundStationAppService, ISafetyPara
                     Number = f.Number,
                     StartTime = f.StartTime,
                     BatteryLabel = b.Label,
-                    ReturnCost = m.Value
+                    ReturnCost = m.Value,
+                    ReturnDistance = f.Metrics.Where(d => d.Name == MetricNames.ReturnDistance).Select(d => (double?)d.Value).FirstOrDefault(),
+                    ReturnCharge = f.Metrics.Where(c => c.Name == MetricNames.ReturnCharge).Select(c => (double?)c.Value).FirstOrDefault()
                 };
             flights = await AsyncExecuter.ToListAsync(query);
         }

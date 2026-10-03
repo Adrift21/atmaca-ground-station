@@ -27,4 +27,7 @@ public class SafetyParameterSetListItemDto
 
     /// <summary>Creation time of the latest version (UTC).</summary>
     public DateTime UpdatedAt { get; set; }
+
+    /// <summary>Version of the set loaded on each drone; a warning while the latest one is not.</summary>
+    public List<ParameterSetLoadDto> Drones { get; set; } = [];
 }

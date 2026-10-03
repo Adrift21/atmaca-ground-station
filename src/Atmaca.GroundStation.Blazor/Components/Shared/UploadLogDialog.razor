@@ -43,7 +43,7 @@
             }
             <div class="gs-field">
                 <label for="upload-pilot">@L["Upload:Pilot"]</label>
-                <select id="upload-pilot" class="gs-input" @bind="Form.PilotId" @bind:after="OnPilotChanged">
+                <select id="upload-pilot" class="gs-input" @bind="Form.PilotId">
                     <option value="">–</option>
                     @foreach (var pilot in Options.Pilots)
                     {
@@ -74,13 +74,26 @@
             <div class="gs-field gs-span-2">
                 <label for="upload-set">@L["Upload:ParameterSet"]</label>
                 <select id="upload-set" class="gs-input" @bind="Form.SafetyParameterSetId">
-                    <option value="">–</option>
+                    <option value="">@L["Upload:ParameterSetAutomatic"]</option>
                     @foreach (var set in Options.ParameterSets)
                     {
                         <option value="@set.Id">@set.Name v@(set.Version)</option>
                     }
                 </select>
-                <span class="gs-hint">@L["Upload:ParameterSetHint"]</span>
+                <span class="gs-hint">
+                    @if (LoadedSet == null)
+                    {
+                        @L["Upload:ParameterSetHintNoScript"]
+                    }
+                    else
+                    {
+                        @L["Upload:ParameterSetHint", $"{LoadedSet.SetName} v{LoadedSet.Version}", GsFormat.Date(Local(LoadedSet.GeneratedAt))]
+                    }
+                    @if (PilotSetDiffers)
+                    {
+                        <span class="gs-warn-text gs-block">@L["Upload:PilotSetDiffers", PilotSetName!]</span>
+                    }
+                </span>
             </div>
             <div class="gs-field gs-span-2">
                 <label for="upload-notes">@L["Upload:Notes"]</label>
@@ -199,12 +212,18 @@
         }
     }
 
-    /// <summary>The set of the pilot is the usual one on the drone; it can still be changed.</summary>
-    private void OnPilotChanged()
-    {
-        var pilot = Options?.Pilots.FirstOrDefault(p => p.Id == Form.PilotId);
-        Form.SafetyParameterSetId = pilot?.SafetyParameterSetId;
-    }
+    /// <summary>The set the selected drone carries now (its last configuration script).</summary>
+    private DroneLoadedSetDto? LoadedSet => Options?.LoadedSets.FirstOrDefault(l => l.DroneId == Form.DroneId);
+
+    private Guid? PilotSetId => Options?.Pilots.FirstOrDefault(p => p.Id == Form.PilotId)?.SafetyParameterSetId;
+
+    private string? PilotSetName => Options?.ParameterSets.FirstOrDefault(s => s.Id == PilotSetId) is { } set
+        ? $"{set.Name} v{set.Version}"
+        : null;
+
+    /// <summary>The pilot's assigned set is not the one on the drone: worth a look before the automatic choice.</summary>
+    private bool PilotSetDiffers => PilotSetId != null && PilotSetName != null && Form.SafetyParameterSetId == null &&
+                                    LoadedSet?.SetId != PilotSetId;
 
     private async Task UploadAsync()
     {

@@ -17,5 +17,7 @@ public static class MetricNames
     public const string LandingError = "LandingError";
     public const string FailsafeResponse = "FailsafeResponse";
     public const string ReturnCost = "ReturnCost";
+    public const string ReturnDistance = "ReturnDistance";
+    public const string ReturnCharge = "ReturnCharge";
     public const string ChargeUsed = "ChargeUsed";
 }

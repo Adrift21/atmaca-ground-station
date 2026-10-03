@@ -89,7 +89,7 @@ public class SafetyParameterSetValidatorTests
     [Fact]
     public void Rth_Altitude_And_Fence_Altitude_Stay_Below_The_Global_Maximum()
     {
-        var settings = new ReturnSettings(80, 12, 300, 10, 2.0, 1.0, 5, 60, 5, 2);
+        var settings = new ReturnSettings(80, 12, 300, 10, 2.0, 1.0, 5, 60, 5, 1);
 
         Validate(PilotType.Guest, new FenceRule(50, 70, 15, 1.0), settings: settings).ShouldBe([
             new ParameterViolation(SafetyParameterFields.RthAltitude,
@@ -118,6 +118,22 @@ public class SafetyParameterSetValidatorTests
             new ParameterViolation(SafetyParameterFields.LandingSpeedLow,
                 "Landing speed low (2 m/s) must not exceed the landing speed high (1.5 m/s).")
         ]);
+    }
+
+    [Fact]
+    public void Guest_Easy_Climb_Rate_Must_Not_Exceed_The_Low_Landing_Speed()
+    {
+        // A landing in place descends at the Easy climb rate down to the ground (A2): 1 m/s for guests by default.
+        SafetyParameterSetDefaults.Return(PilotType.Guest).EasyMaxClimbRate.ShouldBe(1);
+        SafetyParameterSetDefaults.Return(PilotType.Owner).EasyMaxClimbRate.ShouldBe(2);
+
+        var fast = new ReturnSettings(20, 12, 300, 10, 2.0, 1.0, 5, 120, 5, 2);
+        Validate(PilotType.Guest, new FenceRule(50, 30, 15, 1.0), settings: fast).ShouldBe([
+            new ParameterViolation(SafetyParameterFields.EasyMaxClimbRate,
+                "Easy max. climb rate (2 m/s) must not exceed the landing speed low (1 m/s) for a guest set: a landing " +
+                "in place descends at the Easy climb rate down to the ground.")
+        ]);
+        Validate(PilotType.Owner, new FenceRule(50, 30, 15, 1.0), settings: fast).ShouldBeEmpty("owner sets may climb at 2 m/s");
     }
 
     [Fact]

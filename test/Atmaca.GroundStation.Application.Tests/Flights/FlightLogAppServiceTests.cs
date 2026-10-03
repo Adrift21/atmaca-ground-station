@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Atmaca.GroundStation.Metrics;
+using Atmaca.GroundStation.ParameterSets;
 using Atmaca.GroundStation.Pilots;
 using Atmaca.GroundStation.TestSessions;
 using Shouldly;
@@ -116,6 +117,31 @@ public abstract class FlightLogAppServiceTests<TStartupModule> : GroundStationAp
         analysed.StatusMessage!.ShouldContain(
             "Flight #24: A fence RTH started at 19.5 s, but the flight has no safety parameter set");
         analysed.Flights.Single().OverallResult.ShouldBe(FlightResult.Warnings);
+    }
+
+    [Fact]
+    public async Task Without_A_Chosen_Set_The_Flight_Uses_The_Set_Loaded_On_The_Drone()
+    {
+        // RAD P3: the set of the last script generated for the drone before the flight. The demo scripts are dated
+        // November 2026, after this upload, so a script is generated now (slot 5: a new one, not the demo script).
+        var sets = GetRequiredService<ISafetyParameterSetAppService>();
+        var park = (await sets.GetListAsync()).Items.Single(s => s.Name == "Guest – Park");
+        var scripts = GetRequiredService<IConfigurationScriptAppService>();
+        var drone = (await scripts.GetOptionsAsync(park.Id)).Drones.Single();
+        await scripts.GenerateAsync(park.Id, new GenerateConfigurationScriptDto { DroneId = drone.Id, FirmwareVersion = "9.1.0", FirstSlot = 5 });
+
+        var options = await _flightLogAppService.GetUploadOptionsAsync();
+        options.LoadedSets.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+            l => l.SetName.ShouldBe("Guest – Park"), l => l.Version.ShouldBe(2));
+
+        var analysed = await _flightLogAppService.AnalyseAsync((await UploadSampleAsync("guest_fence")).Id);
+
+        (analysed.StatusMessage ?? "").ShouldNotContain("no safety parameter set");
+        var flight = await _flightAppService.GetAnalysisAsync(analysed.Flights.Single().Number);
+        flight.ParameterSet.ShouldNotBeNull().Name.ShouldBe("Guest – Park");
+        flight.ParameterSet.Version.ShouldBe(2);
+        flight.ParameterSetChosenAtUpload.ShouldBeFalse();
+        flight.Metrics.ShouldContain(m => m.Name == MetricNames.FenceResponse);
     }
 
     [Fact]

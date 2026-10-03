@@ -64,6 +64,9 @@ public class SafetyParameterSetDto
 
     /// <summary>Pilots assigned to the set (UC-23 step 2).</summary>
     public List<string> AssignedPilots { get; set; } = [];
+
+    /// <summary>Version of the set loaded on each drone.</summary>
+    public List<ParameterSetLoadDto> Drones { get; set; } = [];
 }
 
 public class SafetyParameterSetVersionDto
@@ -148,4 +151,10 @@ public class ReturnCostFlightDto
 
     /// <summary>k in mAh/m.</summary>
     public double ReturnCost { get; set; }
+
+    /// <summary>Horizontal distance of the RTH return leg [m]; null for flights analysed before it was stored.</summary>
+    public double? ReturnDistance { get; set; }
+
+    /// <summary>Charge used on the RTH return leg [mAh]; null for flights analysed before it was stored.</summary>
+    public double? ReturnCharge { get; set; }
 }

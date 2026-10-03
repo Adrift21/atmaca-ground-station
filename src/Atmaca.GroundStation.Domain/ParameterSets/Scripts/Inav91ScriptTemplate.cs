@@ -17,7 +17,8 @@ namespace Atmaca.GroundStation.ParameterSets.Scripts;
 /// (RAD Figures 8 and 9); an altitude breach, the critical-voltage landing and the landing button switch to Easy
 /// mode and hold the throttle low, so the drone descends in place and the landing detector disarms it on
 /// touchdown (UC-12 12.1, UC-11 11.0.E1, UC-08; INAV has no landing mode a logic condition could select). The
-/// conditions arbitrate the control authority in the order of NFR-R2 and RAD Figure 12.
+/// conditions arbitrate the control authority in the order of NFR-R2 and RAD Figure 12; during a failsafe they
+/// release the sticks, the mode switch and the throttle, so the failsafe procedure and its stick check are unaffected.
 /// A guest set ignores the SC switch, so nothing on the transmitter can switch the fence or the battery return
 /// off (NFR-R5); an owner set follows SC: FENCE ON low, FENCE OFF mid, CANCEL high (UC-13).
 /// </para>
@@ -25,10 +26,16 @@ namespace Atmaca.GroundStation.ParameterSets.Scripts;
 [ExposeServices(typeof(IConfigurationScriptTemplate))]
 public class Inav91ScriptTemplate : IConfigurationScriptTemplate, ITransientDependency
 {
-    // ATMACA channel map (EdgeTX models, RAD Figure 14; docs/inav-notes.md). CH1-CH4 are INAV's default AETR map.
+    // Logic conditions address RC channels in INAV's order after the rcmap (rc_controls.h rc_alias, 1-based):
+    // 1 roll, 2 pitch, 3 yaw, 4 throttle, 5+ = receiver CH5+. With the default AETR map the throttle stick is
+    // receiver CH3 but INAV channel 4 (docs/inav-notes.md).
     public const int RollChannel = 1;
     public const int PitchChannel = 2;
-    public const int ThrottleChannel = 3;
+
+    /// <summary>INAV channel 4 = THROTTLE (receiver CH3 with AETR). Channel 3 would be the yaw stick.</summary>
+    public const int ThrottleChannel = 4;
+
+    // ATMACA switches (EdgeTX models, RAD Figure 14): receiver CH5 and up keep their numbers in INAV.
 
     /// <summary>SB: EASY (low) / NORMAL / SPORT. The Modes tab must select Easy (angle + position and altitude hold) for <see cref="EasyModeValue"/>.</summary>
     public const int ModeSwitchChannel = 6;
@@ -41,6 +48,9 @@ public class Inav91ScriptTemplate : IConfigurationScriptTemplate, ITransientDepe
 
     /// <summary>SE: one-button landing; the EdgeTX model holds the channel high while a landing is requested (UC-08).</summary>
     public const int LandingButtonChannel = 9;
+
+    /// <summary>SB in NORMAL: angle mode without the navigation modes of Easy.</summary>
+    public const int NormalModeValue = 1500;
 
     public const int RthChannelValue = 2000;
     public const int RthOffValue = 1000;
@@ -56,8 +66,8 @@ public class Inav91ScriptTemplate : IConfigurationScriptTemplate, ITransientDepe
     /// <summary>Below this the voltage is not measured (0 without a detected cell count), not low.</summary>
     private const int MeasuredCellVoltage = 100;
 
-    private const int GuestConditions = 34;
-    private const int OwnerConditions = 37;
+    private const int GuestConditions = 37;
+    private const int OwnerConditions = 40;
 
     public string Id => "inav-9.1";
 
@@ -81,16 +91,22 @@ public class Inav91ScriptTemplate : IConfigurationScriptTemplate, ITransientDepe
         cli.Section("channel map (check against the EdgeTX models)");
         cli.Comment($"CH1-4 AETR, CH{ModeSwitchChannel} SB (EASY low), CH{FenceSwitchChannel} SC,");
         cli.Comment($"CH{RthSwitchChannel} SD (RTH high), CH{LandingButtonChannel} SE (landing high)");
+        cli.Comment("Logic RC numbers are INAV's: 1 roll 2 pitch 3 yaw");
+        cli.Comment("4 throttle (= CH3 with AETR), 5 and up = CH5 and up");
 
         // ---------------------------------------------------------------- settings
 
         cli.Section("return to home (UC-09)");
         if (guest)
         {
-            cli.Comment("Guest: every return flies at the fence-return altitude.");
+            cli.Comment("Guest: every return climbs to at least the fence-return");
+            cli.Comment("altitude and never descends on the way home.");
             notes.Add($"INAV 9.1 has a single RTH altitude. In a guest set every return (fence, battery, failsafe " +
-                      $"and the RTH switch) flies at the fence-return altitude of {M(settings.FenceReturnAltitude)} " +
-                      $"(FIXED), below H − m; the RTH altitude of the set ({M(settings.RthAltitude)}) is not used.");
+                      $"and the RTH switch) climbs to at least the fence-return altitude of " +
+                      $"{M(settings.FenceReturnAltitude)} and otherwise keeps its altitude (AT_LEAST), so a return never " +
+                      $"descends towards trees on the way home; the RTH altitude of the set ({M(settings.RthAltitude)}) " +
+                      "is not used. A return that starts above H (horizontal and altitude breach together) flies home " +
+                      "at that altitude and descends in place once it is inside R − m.");
         }
         else
         {
@@ -100,7 +116,7 @@ public class Inav91ScriptTemplate : IConfigurationScriptTemplate, ITransientDepe
         }
 
         cli.Set("nav_rth_altitude", Cm(guest ? settings.FenceReturnAltitude : settings.RthAltitude));
-        cli.Set("nav_rth_alt_mode", guest ? "FIXED" : "AT_LEAST");
+        cli.Set("nav_rth_alt_mode", "AT_LEAST");
         cli.Set("nav_rth_climb_first", "ON");
         cli.Set("nav_rth_trackback_mode", "ON");
         cli.Set("nav_rth_trackback_distance", Whole(settings.TrackbackDistance));
@@ -118,8 +134,12 @@ public class Inav91ScriptTemplate : IConfigurationScriptTemplate, ITransientDepe
         cli.Set("failsafe_procedure", "RTH");
         cli.Set("failsafe_min_distance", Cm(settings.FailsafeMinDistance));
         cli.Set("failsafe_min_distance_procedure", "LAND");
+        cli.Comment("No disarm for a low throttle: descents hold it low.");
+        cli.Set("failsafe_throttle_low_delay", 0);
 
         cli.Section("limits: Easy mode, altitude ceiling, battery");
+        cli.Comment("Easy: a centred throttle stick holds the altitude.");
+        cli.Set("nav_mc_althold_throttle", "MID_STICK");
         cli.Set("nav_manual_speed", Cm(settings.EasyMaxSpeed));
         cli.Set("nav_mc_manual_climb_rate", Cm(settings.EasyMaxClimbRate));
         cli.Set("nav_max_altitude", Cm(settings.GlobalMaxAltitude));
@@ -279,20 +299,29 @@ public class Inav91ScriptTemplate : IConfigurationScriptTemplate, ITransientDepe
             "landing ends any RTH, also one selected with the RTH switch. A failsafe still wins (NFR-R2 rank 1).");
 
         cli.Section("descent in place: Easy, throttle low");
-        var holdPosition = cli.Logic(Always, Or, Lc(altitudeLatch), Lc(criticalLatch),
+        var noFailsafe = cli.Logic(Always, Not, IsFailsafe, None,
+            "no failsafe",
+            "No failsafe in progress (NOT \"is failsafe\": the failsafe phase is idle). During a failsafe the failsafe " +
+            "procedure has control (NFR-R2 rank 1): the descents in place below release the sticks, the mode switch " +
+            "and the throttle, so INAV's stick check sees all three sticks when the link returns " +
+            "(failsafe_stick_threshold, UC-10 10.1). The latches stay set; a descent resumes once the pilot has " +
+            "taken over.");
+        var holdPosition = cli.Logic(noFailsafe, Or, Lc(altitudeLatch), Lc(criticalLatch),
             $"LC {altitudeLatch} or LC {criticalLatch}: hold position",
             $"Descend vertically and ignore the roll and pitch sticks: fence-descent latch (LC {altitudeLatch}, UC-12 " +
-            $"12.1) OR critical-landing latch (LC {criticalLatch}, \"lands in place\").");
+            $"12.1) OR critical-landing latch (LC {criticalLatch}, \"lands in place\"); only without a failsafe " +
+            $"(LC {noFailsafe}).");
         cli.Logic(holdPosition, OverrideRcChannel, Value(RollChannel), Value(StickCentre),
-            $"while LC {holdPosition}: CH{RollChannel} = {StickCentre} (roll)",
-            $"While LC {holdPosition} is true, the roll stick (CH{RollChannel}) is centred: the drone holds its position.");
+            $"while LC {holdPosition}: roll = {StickCentre}",
+            $"While LC {holdPosition} is true, the roll stick (INAV RC {RollChannel}) is centred: the drone holds its position.");
         cli.Logic(holdPosition, OverrideRcChannel, Value(PitchChannel), Value(StickCentre),
-            $"while LC {holdPosition}: CH{PitchChannel} = {StickCentre} (pitch)",
-            $"While LC {holdPosition} is true, the pitch stick (CH{PitchChannel}) is centred: the drone holds its position.");
-        var descend = cli.Logic(Always, Or, Lc(holdPosition), Lc(landingRequested),
+            $"while LC {holdPosition}: pitch = {StickCentre}",
+            $"While LC {holdPosition} is true, the pitch stick (INAV RC {PitchChannel}) is centred: the drone holds its position.");
+        var descend = cli.Logic(noFailsafe, Or, Lc(holdPosition), Lc(landingRequested),
             $"LC {holdPosition} or LC {landingRequested}: descend",
-            $"Descend in place: LC {holdPosition} OR the landing button (LC {landingRequested}). With the landing button " +
-            "the pilot may still correct the position with the sticks (UC-08 step 4).");
+            $"Descend in place: LC {holdPosition} OR the landing button (LC {landingRequested}); only without a " +
+            $"failsafe (LC {noFailsafe}). With the landing button the pilot may still correct the position with the " +
+            "sticks (UC-08 step 4).");
         cli.Logic(descend, OverrideRcChannel, Value(ModeSwitchChannel), Value(EasyModeValue),
             $"while LC {descend}: CH{ModeSwitchChannel} = {EasyModeValue} (EASY)",
             $"While LC {descend} is true, RC channel {ModeSwitchChannel} (switch SB) is held at {EasyModeValue} us: Easy " +
@@ -302,22 +331,43 @@ public class Inav91ScriptTemplate : IConfigurationScriptTemplate, ITransientDepe
             $"LC {descend} AND the navigation holds the altitude. Only then is the throttle stick a climb-rate " +
             "command; in a mode without altitude hold a low throttle would stop the motors, so it is not overridden.");
         cli.Logic(descendSafely, OverrideRcChannel, Value(ThrottleChannel), Value(ThrottleLow),
-            $"while LC {descendSafely}: CH{ThrottleChannel} = {ThrottleLow} (descend)",
-            $"While LC {descendSafely} is true, the throttle (CH{ThrottleChannel}) is held at {ThrottleLow} us: the drone " +
+            $"while LC {descendSafely}: throttle = {ThrottleLow} (descend)",
+            $"While LC {descendSafely} is true, the throttle (INAV RC {ThrottleChannel}, receiver CH3 with AETR) is held " +
+            $"at {ThrottleLow} us: the drone " +
             $"descends at the Easy climb-rate limit ({Ms(settings.EasyMaxClimbRate)}) until the fence-descent latch is " +
             "released or, when landing, until the landing detector disarms it on touchdown.");
 
+        // ---------------------------------------------------------------- arming in Easy (SCN-01 step 4)
+
+        cli.Section("arming with SB on EASY");
+        var disarmed = cli.Logic(Always, Not, IsArmed, None,
+            "not armed",
+            "The drone is not armed (NOT \"is armed\").");
+        cli.Logic(disarmed, OverrideRcChannel, Value(ModeSwitchChannel), Value(NormalModeValue),
+            $"while LC {disarmed}: CH{ModeSwitchChannel} = {NormalModeValue} (NORMAL)",
+            $"While disarmed, SB (CH{ModeSwitchChannel}) is held at {NormalModeValue} us (NORMAL): INAV 9.1 refuses to arm " +
+            "while NAV POSHOLD is selected (navigation.c, \"NAV is already active\"), and Easy includes it. The pilot " +
+            "arms with SB on EASY as usual; from the moment of arming SB selects Easy again. Placed last so that it " +
+            "wins over the Easy override of a landing request on the ground.");
+
         cli.Save();
 
-        notes.Add($"Assumed channel map: CH1–CH4 AETR, SB = CH{ModeSwitchChannel} with EASY at {EasyModeValue} us, " +
+        notes.Add($"INAV 9.1 does not arm while NAV POSHOLD (part of Easy) is selected; the script holds SB in NORMAL " +
+                  "while the drone is disarmed, so the pilot can arm with SB on EASY and Easy engages at arming.");
+        notes.Add($"Assumed channel map: CH1–CH4 AETR (INAV's default rcmap; logic conditions address the sticks in " +
+                  "INAV's order 1 roll, 2 pitch, 3 yaw, 4 throttle), " +
+                  $"SB = CH{ModeSwitchChannel} with EASY at {EasyModeValue} us, " +
                   $"SC = CH{FenceSwitchChannel}, SD = CH{RthSwitchChannel} with NAV RTH at {RthChannelValue} us, " +
                   $"SE = CH{LandingButtonChannel}, high while a landing is requested. Check it against the EdgeTX models " +
                   "and the Modes tab on the bench before flight.");
         notes.Add($"The landing button, an altitude breach and a critical voltage make the drone descend in place in Easy " +
-                  $"mode at the Easy climb-rate limit ({Ms(settings.EasyMaxClimbRate)}); INAV 9.1 cannot slow the last " +
-                  $"{M(settings.SlowdownAltitude)} of such a descent to {Ms(settings.LandingSpeedLow)} (the landing speeds " +
-                  "of the set apply to RTH landings). The landing detector disarms the drone on touchdown " +
-                  "(nav_disarm_on_landing). Verify on the bench with propellers removed.");
+                  $"mode at the Easy climb-rate limit ({Ms(settings.EasyMaxClimbRate)}) all the way down" +
+                  (settings.EasyMaxClimbRate <= settings.LandingSpeedLow
+                      ? $", within the low landing speed of the set ({Ms(settings.LandingSpeedLow)}). "
+                      : $"; INAV 9.1 cannot slow the last {M(settings.SlowdownAltitude)} of such a descent to " +
+                        $"{Ms(settings.LandingSpeedLow)} (the landing speeds of the set apply to RTH landings). ") +
+                  "The landing detector disarms the drone on touchdown (nav_disarm_on_landing). During a failsafe these " +
+                  "descents pause and the failsafe procedure flies. Verify on the bench with propellers removed.");
 
         if (cli.NextSlot - firstSlot != LogicConditionCount(set.Type))
         {

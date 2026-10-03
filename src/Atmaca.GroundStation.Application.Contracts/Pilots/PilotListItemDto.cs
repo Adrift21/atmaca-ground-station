@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Atmaca.GroundStation.ParameterSets;
 
 namespace Atmaca.GroundStation.Pilots;
 
@@ -17,6 +19,9 @@ public class PilotListItemDto
     public string? ParameterSetName { get; set; }
 
     public int? ParameterSetVersion { get; set; }
+
+    /// <summary>Version of the pilot's set loaded on each drone; a warning while it is not the pilot's version.</summary>
+    public List<ParameterSetLoadDto> ParameterSetDrones { get; set; } = [];
 
     public bool ShgmRegistered { get; set; }
 

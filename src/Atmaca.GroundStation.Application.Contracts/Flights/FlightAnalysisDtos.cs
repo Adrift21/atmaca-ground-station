@@ -46,6 +46,9 @@ public class FlightAnalysisDto
 
     public FlightParameterSetDto? ParameterSet { get; set; }
 
+    /// <summary>The set was chosen at upload; otherwise it is the one loaded on the drone at the time of the flight.</summary>
+    public bool ParameterSetChosenAtUpload { get; set; }
+
     public double HomeLatitude { get; set; }
 
     public double HomeLongitude { get; set; }

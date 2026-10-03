@@ -58,7 +58,14 @@ public class PilotAppService : GroundStationAppService, IPilotAppService
                 IsDeleted = p.IsDeleted
             };
 
-        return new ListResultDto<PilotListItemDto>(await AsyncExecuter.ToListAsync(query));
+        var items = await AsyncExecuter.ToListAsync(query);
+        var loads = await LazyServiceProvider.LazyGetRequiredService<ParameterSetLoadQuery>().GetAsync();
+        foreach (var item in items.Where(i => i.ParameterSetName != null))
+        {
+            item.ParameterSetDrones = loads(item.ParameterSetName!);
+        }
+
+        return new ListResultDto<PilotListItemDto>(items);
     }
 
     public async Task<PilotDto> GetAsync(Guid id)

@@ -2,14 +2,16 @@
 # Set: Owner - Field, v4, owner
 # Set saved: 2026-11-22 06:30 UTC by kaan
 # Target: INAV 9.1.x (template inav-9.1)
-# Logic conditions 20-56 (37 slots)
+# Logic conditions 20-59 (40 slots)
 # SHA-256 of the lines below this header:
-# 8eeac77e0eaf81c371c4c3e39a3d2009
-# 93cb05613b90ffaa0bb11d104c52bdd8
+# b81db067768c128676b4e2eb544b03e4
+# 539b514b9556dfda01e68c99ae6bbe45
 #
 # --- channel map (check against the EdgeTX models) ---
 # CH1-4 AETR, CH6 SB (EASY low), CH7 SC,
 # CH8 SD (RTH high), CH9 SE (landing high)
+# Logic RC numbers are INAV's: 1 roll 2 pitch 3 yaw
+# 4 throttle (= CH3 with AETR), 5 and up = CH5 and up
 # --- return to home (UC-09) ---
 set nav_rth_altitude = 3000
 set nav_rth_alt_mode = AT_LEAST
@@ -28,7 +30,11 @@ set nav_land_maxalt_vspd = 200
 set failsafe_procedure = RTH
 set failsafe_min_distance = 500
 set failsafe_min_distance_procedure = LAND
+# No disarm for a low throttle: descents hold it low.
+set failsafe_throttle_low_delay = 0
 # --- limits: Easy mode, altitude ceiling, battery ---
+# Easy: a centred throttle stick holds the altitude.
+set nav_mc_althold_throttle = MID_STICK
 set nav_manual_speed = 500
 set nav_mc_manual_climb_rate = 200
 set nav_max_altitude = 12000
@@ -100,18 +106,25 @@ logic 48 1 47 38 0 8 0 2000 0
 # LC 49: while LC 45: CH8 = 1000 (no RTH)
 logic 49 1 45 38 0 8 0 1000 0
 # --- descent in place: Easy, throttle low ---
-# LC 50: LC 30 or LC 42: hold position
-logic 50 1 -1 8 4 30 4 42 0
-# LC 51: while LC 50: CH1 = 1500 (roll)
-logic 51 1 50 38 0 1 0 1500 0
-# LC 52: while LC 50: CH2 = 1500 (pitch)
-logic 52 1 50 38 0 2 0 1500 0
-# LC 53: LC 50 or LC 43: descend
-logic 53 1 -1 8 4 50 4 43 0
-# LC 54: while LC 53: CH6 = 1000 (EASY)
-logic 54 1 53 38 0 6 0 1000 0
-# LC 55: LC 53 and altitude hold active
-logic 55 1 -1 7 4 53 2 19 0
-# LC 56: while LC 55: CH3 = 1000 (descend)
-logic 56 1 55 38 0 3 0 1000 0
+# LC 50: no failsafe
+logic 50 1 -1 12 2 24 0 0 0
+# LC 51: LC 30 or LC 42: hold position
+logic 51 1 50 8 4 30 4 42 0
+# LC 52: while LC 51: roll = 1500
+logic 52 1 51 38 0 1 0 1500 0
+# LC 53: while LC 51: pitch = 1500
+logic 53 1 51 38 0 2 0 1500 0
+# LC 54: LC 51 or LC 43: descend
+logic 54 1 50 8 4 51 4 43 0
+# LC 55: while LC 54: CH6 = 1000 (EASY)
+logic 55 1 54 38 0 6 0 1000 0
+# LC 56: LC 54 and altitude hold active
+logic 56 1 -1 7 4 54 2 19 0
+# LC 57: while LC 56: throttle = 1000 (descend)
+logic 57 1 56 38 0 4 0 1000 0
+# --- arming with SB on EASY ---
+# LC 58: not armed
+logic 58 1 -1 12 2 17 0 0 0
+# LC 59: while LC 58: CH6 = 1500 (NORMAL)
+logic 59 1 58 38 0 6 0 1500 0
 save

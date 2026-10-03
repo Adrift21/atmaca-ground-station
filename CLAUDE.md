@@ -100,7 +100,10 @@ Port `check_truth.py` to xUnit: the C# engine must reproduce every value in `sam
   official INAV docs **for the firmware version on the drone**. Never guess syntax.
 - Every script: header comment (set name, version, author, time, target INAV version, logic slot range, SHA-256),
   readable explanation per logic condition, ends with `save`.
-- Verify generated scripts by pasting them into the INAV CLI (INAV SITL or the real board) before trusting a template.
+- Verify generated scripts by pasting them into the INAV CLI (INAV SITL or the real board) before trusting a template:
+  `tools/sitl_paste.py` (CLI acceptance) and `tools/sitl_hitl_check.py` (behaviour with a scripted fake simulator).
+- Logic conditions number RC channels in INAV's order after the rcmap: 1 roll, 2 pitch, 3 yaw, **4 throttle**, 5+ = CH5+.
+  The unit tests must check channel semantics against INAV's numbering, not against the template's own constants.
 
 ## Build order (each step ends with green tests and a short demo to the user)
 1. Solution skeleton, entities, migrations, seed data matching the mock-ups (pilots kaan/elif, sets Owner – Field,

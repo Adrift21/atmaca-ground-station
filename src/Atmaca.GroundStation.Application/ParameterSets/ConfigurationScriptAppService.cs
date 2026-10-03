@@ -220,14 +220,17 @@ public class ConfigurationScriptAppService : GroundStationAppService, IConfigura
             .FirstOrDefault();
     }
 
-    /// <summary>Scripts of all versions of a set, newest first.</summary>
+    /// <summary>
+    /// Scripts of all versions of a set, newest first in the order they were recorded (the demo scripts carry the
+    /// generation times of the mock-ups but are recorded when the database is seeded; see LoadedParameterSetProvider).
+    /// </summary>
     private async Task<List<(ConfigurationScript Script, SafetyParameterSet Set)>> GetScriptsOfSetAsync(string setName)
     {
         var query =
             from s in await _scriptRepository.GetQueryableAsync()
             join v in await _parameterSetRepository.GetQueryableAsync() on s.SafetyParameterSetId equals v.Id
             where v.Name == setName
-            orderby s.GeneratedAt descending, s.CreationTime descending
+            orderby s.CreationTime descending, s.GeneratedAt descending
             select new { Script = s, Set = v };
         return (await AsyncExecuter.ToListAsync(query)).Select(r => (r.Script, r.Set)).ToList();
     }

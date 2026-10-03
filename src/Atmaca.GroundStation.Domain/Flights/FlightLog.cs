@@ -77,7 +77,10 @@ public class FlightLog : AuditedAggregateRoot<Guid>
         Flights = new List<Flight>();
     }
 
-    /// <summary>Metadata of the upload form, applied to flights created by the next analysis.</summary>
+    /// <summary>
+    /// Metadata of the upload form, applied to the flights by every analysis. Without a set, each flight is evaluated
+    /// with the set version loaded on the drone at the time of the flight (<c>LoadedParameterSetProvider</c>).
+    /// </summary>
     public FlightLog SetUploadInfo(Guid? pilotId, Guid? batteryId, Guid? testSessionId, Guid? safetyParameterSetId,
         string? notes)
     {

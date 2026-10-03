@@ -13,7 +13,7 @@ public static class DemoSets
         new(rthAltitude, 30, 300, 10, 2.0, 1.0, 5, 120, 5, 2);
 
     public static ReturnSettings GuestReturn(double rthAltitude, double fenceReturnAltitude, double easyMaxSpeed) =>
-        new(rthAltitude, fenceReturnAltitude, 300, 10, 2.0, 1.0, 5, 120, easyMaxSpeed, 2);
+        new(rthAltitude, fenceReturnAltitude, 300, 10, 2.0, 1.0, 5, 120, easyMaxSpeed, 1);
 
     /// <summary>Owner – Field v4 (22 Nov 2026).</summary>
     public static SafetyParameterSet OwnerField() =>

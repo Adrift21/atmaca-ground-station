@@ -38,7 +38,9 @@ internal static class Inav91
     private const int FlightCellVoltage = 5;        // 0.01 V (getBatteryAverageCellVoltage; the header comment "V / 10" is wrong); 0 without cell count
     private const int FlightMahDrawn = 7;           // mAh
     private const int FlightAltitude = 12;          // cm above home
+    private const int FlightIsArmed = 17;           // 1 while armed
     private const int FlightIsAltitudeControl = 19; // 1 while the navigation holds the altitude (ALTHOLD, POSHOLD, RTH …)
+    private const int FlightIsFailsafe = 24;        // 1 while the failsafe phase is not idle (failsafePhase() != FAILSAFE_IDLE)
 
     public static Operand Value(int value) => new(TypeValue, value);
 
@@ -55,6 +57,10 @@ internal static class Inav91
     public static readonly Operand Altitude = new(TypeFlight, FlightAltitude);
 
     public static readonly Operand IsAltitudeControl = new(TypeFlight, FlightIsAltitudeControl);
+
+    public static readonly Operand IsFailsafe = new(TypeFlight, FlightIsFailsafe);
+
+    public static readonly Operand IsArmed = new(TypeFlight, FlightIsArmed);
 
     public static readonly Operand None = Value(0);
 }

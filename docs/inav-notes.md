@@ -56,12 +56,20 @@ GEPRCF405 is a target of 8.0.1, 9.0.1, 9.1.0 and 10.0.0-rc2 (`inav_9.1.0_GEPRCF4
   (`MAX_LOGIC_CONDITIONS` 64), activator −1 … 63, values ±1 000 000, flags 0–255.
 - Operand types (source enum; **the documentation table numbers them wrongly**): 0 value, 1 RC channel (1-based),
   2 flight, 3 flight mode, 4 logic condition, 5 GVAR, 6 programming PID, 7 waypoints.
+- **RC channel numbers in logic conditions (operand type 1 and op 38) are INAV's channel order after the rcmap**, not
+  the receiver order: 1 roll, 2 pitch, 3 yaw, 4 throttle, 5+ = AUX1+ = receiver CH5+ (`rc_controls.h` `rc_alias`;
+  `logic_condition.c` uses `rxGetChannelValue(operand - 1)` and `rcChannelOverrides[operandA - 1]`; `rx.c` fills
+  `rcChannels[]` through `rcmap`, default `{0, 1, 3, 2}` = AETR). With AETR the throttle stick is receiver CH3 but
+  **LC channel 4**; LC channel 3 is the yaw stick. The Configurator's Receiver tab and `MSP_RC` use the same order.
+  (The first template overrode channel 3 for the throttle and therefore held the yaw stick – found in SITL.)
 - Operations used: 2 `>`, 3 `<`, 4 low (< 1333), 6 high (> 1666), 7 AND, 8 OR, 12 NOT, 13 sticky (A sets, B resets,
   A wins), 14 add, 16 multiply, 17 divide (integer; B = 0 returns A), 38 override RC channel (A = channel, B = µs),
   48 delay (true once A has been true for B ms; reset when A is false).
 - Flight operands used: 1 home distance [m], 5 average cell voltage [0.01 V] (`getBatteryAverageCellVoltage`;
   the header comment "V / 10" is wrong; 0 without a detected cell count), 7 mAh drawn, 12 altitude above home [cm],
-  19 "is altitude control" (navigation state has `NAV_CTL_ALT`: altitude hold, position hold, RTH …).
+  17 "is armed", 19 "is altitude control" (navigation state has `NAV_CTL_ALT`: altitude hold, position hold, RTH …),
+  24 "is failsafe" (`failsafePhase() != FAILSAFE_IDLE`, logic_condition.c: true from the RC loss through failsafe
+  RTH/landing until the pilot has taken over or the drone is disarmed).
 - RC overrides (op 38) act through `rxGetChannelValue()` (`rx.c`), which the flight modes (`rc_modes.c`), the
   throttle and stick handling (`rc_controls.c`), the landing detector and the failsafe stick check use. So an
   override of the mode switch selects a mode, and an override of the throttle is a climb-rate command in altitude
@@ -69,6 +77,30 @@ GEPRCF405 is a target of 8.0.1, 9.0.1, 9.1.0 and 10.0.0-rc2 (`inav_9.1.0_GEPRCF4
   the throttle mid-point / hover throttle, so it cannot be predicted by the ground station).
 - Landing detector (`navigation.c`, `navigation_multicopter.c`): also active in non-autonomous modes while the
   throttle stick is low; on touchdown it disarms if `nav_disarm_on_landing` is ON (not during failsafe).
+- **Failsafe** (`failsafe.c` `failsafeUpdateState`): after the guard time the procedure starts (RTH, or LAND within
+  `failsafe_min_distance`). It ends when the link is back (`failsafe_recovery_delay`) **and** the sticks move:
+  |roll − 1500| + |pitch − 1500| + |yaw − 1500| ≥ `failsafe_stick_threshold` (default 50), read with
+  `rxGetChannelValue()`, i.e. *with* RC overrides – an override of roll/pitch hides these sticks from the check. The
+  ATMACA script therefore releases its stick overrides while "is failsafe" is true. `failsafe_throttle_low_delay`
+  (0.1 s, default 0 = off): if the throttle has been low that long when the link is lost, INAV just disarms (drop).
+- **Arming** (`navigation.c` `navigationIsBlockingArming`): refused while a navigation box is active – NAV RTH, WP,
+  COURSE HOLD, CRUISE or **NAV POSHOLD** (ALTHOLD only on fixed wings) – "NAV is already active". Easy contains NAV
+  POSHOLD, so the script holds SB in NORMAL while disarmed (verified in SITL: refused with SB on EASY, armed with
+  the script).
+- **Altitude hold and the throttle stick** (`navigation_multicopter.c` `setupMulticopterAltitudeController`,
+  `adjustMulticopterAltitudeFromRCInput`; setting `nav_mc_althold_throttle` = STICK | MID_STICK | HOVER, default
+  STICK, settings.yaml): the neutral point ("hold") is the throttle position when altitude hold engages (STICK; the
+  mid stick if the throttle was low), the mid stick (`MID_STICK`, `rcLookupThrottleMid()`, i.e. the stick centre
+  through the throttle curve) or `nav_mc_hover_thr` (HOVER). Inside ±`alt_hold_deadband` (default 50) the altitude is
+  held; outside, the climb rate is proportional to the deflection and reaches ±`nav_mc_manual_climb_rate` at full
+  stick. The setup runs again whenever altitude hold is re-entered (e.g. after RTH), so with STICK a centred stick
+  does not mean "hold". → The script sets **`nav_mc_althold_throttle = MID_STICK`** (SCN-01 step 5): a centred stick
+  holds the altitude, full low descends at exactly `nav_mc_manual_climb_rate`. Check on the bench that the
+  transmitter sends 1500 µs at the throttle centre (Receiver tab).
+- **RTH altitude** (`navigation.c` `updateDesiredRTHAltitude`): until an RTH starts, the target is updated every
+  cycle; `AT_LEAST` = max(home + `nav_rth_altitude`, current altitude), `FIXED` = home + `nav_rth_altitude` (climbs or
+  descends), and it is frozen when the RTH starts. Mode selection (`selectNavEventFromBoxModeInput`): forced RTH
+  (failsafe) first, then the NAV RTH box, then WP, then NAV POSHOLD – so an RTH switch outranks Easy.
 - Runtime (`logic_condition.c`): all slots every cycle in index order; a slot whose activator is false gets the
   value 0; RC overrides are cleared at the start of every cycle and set again by an active override LC;
   `logicConditionReset()` on arm and disarm (`fc_core.c`) clears all values, latches and timers.
@@ -79,13 +111,25 @@ GEPRCF405 is a target of 8.0.1, 9.0.1, 9.1.0 and 10.0.0-rc2 (`inav_9.1.0_GEPRCF4
   m 50–2000; `nav_rth_allow_landing` NEVER|ALWAYS|FS_ONLY; `nav_disarm_on_landing` OFF|ON;
   `nav_land_slowdown_minalt` cm 50–1000; `nav_land_minalt_vspd` cm/s 50–500; `nav_land_maxalt_vspd` cm/s 100–2000;
   `failsafe_procedure` LAND|DROP|RTH|NONE (default LAND); `failsafe_min_distance` cm 0–65000;
-  `failsafe_min_distance_procedure` (default **DROP** → the script sets LAND); `nav_manual_speed` cm/s 10–2000;
+  `failsafe_min_distance_procedure` (default **DROP** → the script sets LAND); `failsafe_throttle_low_delay`
+  0.1 s 0–300 (default 0); `nav_mc_althold_throttle` STICK|MID_STICK|HOVER (default STICK); `nav_manual_speed` cm/s 10–2000;
   `nav_mc_manual_climb_rate` cm/s 10–2000 (**`nav_manual_climb_rate` of the mock-up does not exist**: the SITL CLI
   answers "Invalid name"); `nav_max_altitude` cm 0–65000 (all NAV modes incl. altitude hold, 0 = off);
   `vbat_min_cell_voltage` 0.01 V 100–500.
 - SITL check (`tools/sitl_paste.py`): the golden scripts of the guest and owner sets were accepted without an
-  error, `logic` printed the same 34 / 37 conditions and every setting read back with its value, also after `save`
+  error, `logic` printed the same 37 / 40 conditions and every setting read back with its value, also after `save`
   and reboot. A negative control (`nav_manual_climb_rate`, slot 64, an unknown table value) was rejected.
+- SITL flight check (`tools/sitl_hitl_check.py`, October 2026): SITL in configurator-only mode receives sensor data,
+  RC channels and an RC-loss flag from a scripted fake simulator over the HITL interface (`MSP_SIMULATOR` v3,
+  fc_msp.c `readMspSimulatorValues`; receiver type `SIM (SITL)`), and the real INAV code is observed over MSP
+  (`MSP2_INAV_STATUS`, `MSP_RC`, `MSP_NAV_STATUS`, `MSP2_INAV_LOGIC_CONDITIONS_STATUS`). No physics: the drone is where
+  the scenario puts it. Guest – Park v2: arming with SB on EASY; altitude breach → Easy, throttle 1000, roll/pitch
+  1500, yaw free; RC loss → failsafe RTH with all stick overrides released; link back + **roll** stick → failsafe ends
+  and the descent resumes; horizontal + altitude breach → RTH, release inside R − m, descent, release below H − m.
+  Notes for Windows: HITL skips the sensor updates (gyro.c), so wait for calibration before enabling it; the SITL
+  scheduler sleeps with `usleep()` and needs a 1 ms timer resolution (and an opt-out of Windows 11 timer throttling)
+  or it runs at 64 Hz and refuses to arm with "system overloaded" – the tool does both for the SITL process it
+  starts.
 
 ### ATMACA channel map assumed by the template (check against the EdgeTX models)
 CH1–CH4 = AETR sticks (INAV default map), CH5 = SA arm (ExpressLRS), CH6 = SB (EASY low / NORMAL / SPORT; EASY must

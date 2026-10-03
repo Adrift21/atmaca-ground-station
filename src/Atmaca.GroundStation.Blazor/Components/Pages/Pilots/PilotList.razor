@@ -46,6 +46,7 @@
                         @if (pilot.ParameterSetVersion != null)
                         {
                             <span class="gs-muted"> v@(pilot.ParameterSetVersion)</span>
+                            <LoadStatus Drones="pilot.ParameterSetDrones" Version="pilot.ParameterSetVersion.Value" />
                         }
                     </td>
                     <td>
