@@ -1,0 +1,472 @@
+/*
+ * ATMACA Ground Station – layout and components of mockups/mockups.html.
+ * Every class is prefixed with "gs-" so that ABP module pages (Users, Roles, Settings) keep LeptonX Lite styles.
+ */
+
+:root {
+    --gs-side-bg: #1F2A44;
+    --gs-side-fg: #C9D2E3;
+    --gs-side-active-bg: #2E3B5C;
+    --gs-side-accent: #5B8CFF;
+    --gs-side-muted: #7484A3;
+    --gs-ground: #F4F6FA;
+    --gs-text: #1D2433;
+    --gs-muted: #6B7385;
+    --gs-border: #E3E7EF;
+    --gs-border-light: #EEF1F6;
+    --gs-input-border: #D5DBE7;
+    --gs-primary: #2B5FD9;
+    --gs-font: Inter, 'Liberation Sans', 'Segoe UI', Arial, sans-serif;
+
+    --bs-primary: #2B5FD9;
+    --bs-primary-rgb: 43, 95, 217;
+
+    /* LeptonX Lite (login, "My account" and ABP module pages) in the same palette */
+    --lpx-brand: #2B5FD9;
+    --lpx-primary: #2B5FD9;
+    --lpx-navbar-color: #1F2A44;
+    --lpx-navbar-color-rgb: 31, 42, 68;
+}
+
+/* ---------- shell ---------- */
+
+body.abp-application-layout {
+    margin: 0;
+    background: var(--gs-ground);
+    color: var(--gs-text);
+    font-family: var(--gs-font);
+}
+
+.gs-shell {
+    display: flex;
+    min-height: 100vh;
+}
+
+.gs-side {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    width: 222px;
+    flex: 0 0 222px;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 0;
+    background: var(--gs-side-bg);
+    color: var(--gs-side-fg);
+    overflow-y: auto;
+}
+
+.gs-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 20px 22px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: .3px;
+    text-decoration: none;
+}
+
+.gs-logo:hover { color: #fff; }
+
+.gs-logo small {
+    display: block;
+    font-weight: 500;
+    font-size: 11px;
+    color: #8FA0BF;
+    letter-spacing: .4px;
+}
+
+.gs-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 20px;
+    font-size: 14px;
+    color: var(--gs-side-fg);
+    text-decoration: none;
+    border-left: 3px solid transparent;
+}
+
+.gs-nav-link:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, .04);
+}
+
+.gs-nav-link.active {
+    background: var(--gs-side-active-bg);
+    color: #fff;
+    border-left-color: var(--gs-side-accent);
+}
+
+.gs-nav-icon {
+    width: 16px;
+    text-align: center;
+    opacity: .85;
+}
+
+.gs-nav-icon-box {
+    height: 16px;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+}
+
+.gs-nav-sep {
+    margin: 14px 20px 6px;
+    font-size: 11px;
+    color: var(--gs-side-muted);
+    text-transform: uppercase;
+    letter-spacing: .8px;
+}
+
+.gs-side-foot {
+    margin-top: auto;
+    padding: 12px 20px 0;
+    font-size: 11px;
+    color: var(--gs-side-muted);
+}
+
+.gs-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.gs-top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 26px;
+    background: #fff;
+    border-bottom: 1px solid var(--gs-border);
+}
+
+.gs-top h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 650;
+}
+
+.gs-crumb {
+    color: var(--gs-muted);
+    font-size: 13px;
+}
+
+.gs-user {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: #4A5368;
+}
+
+.gs-user-link { color: inherit; text-decoration: none; }
+.gs-user-link:hover { color: var(--gs-primary); text-decoration: underline; }
+
+.gs-notice { max-width: 560px; }
+
+.gs-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #DCE6FF;
+    color: var(--gs-primary);
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.gs-content {
+    flex: 1;
+    padding: 20px 26px;
+}
+
+/* ---------- building blocks ---------- */
+
+.gs-card {
+    background: #fff;
+    border: 1px solid var(--gs-border);
+    border-radius: 10px;
+    padding: 16px 18px;
+}
+
+.gs-card h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.gs-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.gs-card-head h3 { margin: 0; }
+.gs-card-head > :last-child { margin-left: auto; }
+
+.gs-card-table { padding: 6px 8px; }
+
+.gs-grid { display: grid; gap: 16px; }
+.gs-grid-4 { grid-template-columns: repeat(4, 1fr); }
+.gs-grid-dashboard { grid-template-columns: 0.85fr 1.15fr; }
+.gs-mb { margin-bottom: 16px; }
+
+@media (max-width: 1100px) {
+    .gs-grid-4 { grid-template-columns: repeat(2, 1fr); }
+    .gs-grid-dashboard { grid-template-columns: 1fr; }
+}
+
+.gs-kpi-label { font-size: 12.5px; color: var(--gs-muted); }
+.gs-kpi-value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+.gs-kpi-value-sm { font-size: 18px; margin-top: 9px; }
+
+.gs-muted { color: var(--gs-muted); }
+.gs-hint { color: var(--gs-muted); font-size: 11.5px; }
+
+.gs-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid var(--gs-input-border);
+    background: #fff;
+    color: var(--gs-text);
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.gs-btn:hover { border-color: #B9C4D9; color: var(--gs-text); }
+.gs-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.gs-btn-primary {
+    background: var(--gs-primary);
+    border-color: var(--gs-primary);
+    color: #fff;
+}
+
+.gs-btn-primary:hover { color: #fff; background: #2452C0; }
+
+.gs-btn-sm { padding: 5px 10px; font-size: 12px; }
+
+.gs-actions { margin-top: 14px; display: flex; gap: 10px; }
+
+.gs-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+/* ---------- tables and tags ---------- */
+
+.gs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.gs-table th {
+    text-align: left;
+    color: var(--gs-muted);
+    font-weight: 600;
+    font-size: 12px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--gs-border);
+    background: #F8F9FC;
+}
+
+.gs-table td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--gs-border-light);
+}
+
+.gs-table a { color: inherit; text-decoration: none; }
+
+.gs-row-link { cursor: pointer; }
+.gs-row-link:hover td { background: #F8FAFE; }
+.gs-row-erased td { color: var(--gs-muted); }
+
+.gs-col-check { width: 32px; }
+.gs-nowrap { white-space: nowrap; }
+
+.gs-table-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    padding: 10px;
+}
+
+.gs-pager { margin-left: auto; display: flex; gap: 6px; }
+
+.gs-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.gs-tag.ok { background: #E3F6EE; color: #157A52; }
+.gs-tag.bad { background: #FDE8E8; color: #B42F2F; }
+.gs-tag.warn { background: #FFF4D6; color: #8A6400; }
+.gs-tag.info { background: #E6EEFF; color: var(--gs-primary); }
+.gs-tag.grey { background: var(--gs-border-light); color: #4A5368; }
+
+/* ---------- forms ---------- */
+
+.gs-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+}
+
+
+.gs-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12.5px;
+}
+
+.gs-field label { color: #4A5368; font-weight: 600; }
+
+.gs-input {
+    border: 1px solid var(--gs-input-border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 13.5px;
+    background: #fff;
+    color: var(--gs-text);
+}
+
+.gs-w-150 { width: 150px; }
+.gs-w-170 { width: 170px; }
+.gs-w-200 { width: 200px; }
+
+/* ---------- dialogs ---------- */
+
+.gs-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(20, 28, 45, .45);
+}
+
+.gs-modal {
+    width: 560px;
+    max-width: 100%;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 22px 24px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .25);
+}
+
+.gs-modal h2 { margin: 0 0 14px; font-size: 17px; font-weight: 650; }
+
+.gs-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.gs-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 14px;
+}
+
+.gs-span-2 { grid-column: 1 / 3; }
+.gs-mr-auto { margin-right: auto; }
+
+.gs-field-label { color: #4A5368; font-weight: 600; }
+
+.gs-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--gs-text);
+    font-weight: 500;
+}
+
+.gs-field .validation-message { color: #C23030; font-size: 11.5px; font-weight: 600; }
+.gs-input.invalid { border-color: #D64545; background: #FFF7F7; }
+.gs-input:disabled { background: #F4F6FA; color: var(--gs-muted); }
+
+.gs-error-box {
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border: 1px solid #F3C2C2;
+    border-radius: 8px;
+    background: #FDE8E8;
+    color: #B42F2F;
+    font-size: 12.5px;
+}
+
+.gs-error-box ul { margin: 4px 0 0; padding-left: 18px; }
+
+.gs-btn-danger { color: #B42F2F; border-color: #F3C2C2; }
+.gs-btn-danger:hover { color: #fff; background: #D64545; border-color: #D64545; }
+
+.gs-actions-cell { text-align: right; }
+.gs-actions-cell .gs-btn + .gs-btn { margin-left: 6px; }
+
+/* ---------- LeptonX Lite MVC pages ("My account"): colours compiled into the theme, replaced here ---------- */
+
+.lpx-sidebar,
+.lpx-sidebar .lpx-logo-container,
+.lpx-sidebar .lpx-brand-name,
+.lpx-sidebar-container .lpx-sidebar .lpx-nav .lpx-nav-menu {
+    background-color: var(--gs-side-bg);
+}
+
+.nav-pills {
+    --bs-nav-pills-link-active-bg: #E6EEFF;
+    --bs-nav-pills-link-active-color: var(--gs-primary);
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--gs-primary);
+    --bs-btn-border-color: var(--gs-primary);
+    --bs-btn-hover-bg: #2452C0;
+    --bs-btn-hover-border-color: #2452C0;
+}
+
+/* ---------- login page (ABP account layout, MVC) ---------- */
+
+body.abp-account-layout {
+    background: linear-gradient(135deg, #1F2A44, #2E4377) fixed;
+}
+
+.abp-account-layout .lpx-scroll-container,
+.abp-account-layout .lpx-content-container,
+.abp-account-layout .lpx-content {
+    background: transparent;
+}
+
+.abp-account-layout .lpx-login-name {
+    color: #fff;
+}

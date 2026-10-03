@@ -1,0 +1,109 @@
+{
+  "template": "app",
+  "imports": {
+    "Volo.Abp.LeptonXLiteTheme": {
+      "version": "5.4.1",
+      "isInstalled": true,
+      "creationTime": "10/02/2026 11:50:26 +00:00"
+    },
+    "Volo.Abp.Account": {
+      "version": "10.4.1",
+      "isInstalled": true,
+      "creationTime": "10/02/2026 11:50:26 +00:00"
+    },
+    "Volo.Abp.OpenIddict": {
+      "version": "10.4.1",
+      "isInstalled": true,
+      "creationTime": "10/02/2026 11:50:26 +00:00"
+    },
+    "Volo.Abp.Identity": {
+      "version": "10.4.1",
+      "isInstalled": true,
+      "creationTime": "10/02/2026 11:50:26 +00:00"
+    },
+    "Volo.Abp.SettingManagement": {
+      "version": "10.4.1",
+      "isInstalled": true,
+      "creationTime": "10/02/2026 11:50:26 +00:00"
+    },
+    "Volo.Abp.PermissionManagement": {
+      "version": "10.4.1",
+      "isInstalled": true,
+      "creationTime": "10/02/2026 11:50:26 +00:00"
+    },
+    "Volo.Abp.FeatureManagement": {
+      "version": "10.4.1",
+      "isInstalled": true,
+      "creationTime": "10/02/2026 11:50:26 +00:00"
+    },
+    "Volo.Abp.BlobStoring.Database": {
+      "version": "10.4.1",
+      "isInstalled": true,
+      "creationTime": "10/02/2026 11:50:26 +00:00"
+    }
+  },
+  "folders": {
+    "items": {
+      "src": {},
+      "test": {}
+    }
+  },
+  "packages": {
+    "Atmaca.GroundStation.Application": {
+      "path": "src/Atmaca.GroundStation.Application/Atmaca.GroundStation.Application.abppkg",
+      "folder": "src"
+    },
+    "Atmaca.GroundStation.Application.Tests": {
+      "path": "test/Atmaca.GroundStation.Application.Tests/Atmaca.GroundStation.Application.Tests.abppkg",
+      "folder": "test"
+    },
+    "Atmaca.GroundStation.Domain.Shared": {
+      "path": "src/Atmaca.GroundStation.Domain.Shared/Atmaca.GroundStation.Domain.Shared.abppkg",
+      "folder": "src"
+    },
+    "Atmaca.GroundStation.Application.Contracts": {
+      "path": "src/Atmaca.GroundStation.Application.Contracts/Atmaca.GroundStation.Application.Contracts.abppkg",
+      "folder": "src"
+    },
+    "Atmaca.GroundStation.HttpApi": {
+      "path": "src/Atmaca.GroundStation.HttpApi/Atmaca.GroundStation.HttpApi.abppkg",
+      "folder": "src"
+    },
+    "Atmaca.GroundStation.HttpApi.Client": {
+      "path": "src/Atmaca.GroundStation.HttpApi.Client/Atmaca.GroundStation.HttpApi.Client.abppkg",
+      "folder": "src"
+    },
+    "Atmaca.GroundStation.EntityFrameworkCore.Tests": {
+      "path": "test/Atmaca.GroundStation.EntityFrameworkCore.Tests/Atmaca.GroundStation.EntityFrameworkCore.Tests.abppkg",
+      "folder": "test"
+    },
+    "Atmaca.GroundStation.EntityFrameworkCore": {
+      "path": "src/Atmaca.GroundStation.EntityFrameworkCore/Atmaca.GroundStation.EntityFrameworkCore.abppkg",
+      "folder": "src"
+    },
+    "Atmaca.GroundStation.TestBase": {
+      "path": "test/Atmaca.GroundStation.TestBase/Atmaca.GroundStation.TestBase.abppkg",
+      "folder": "test"
+    },
+    "Atmaca.GroundStation.Domain.Tests": {
+      "path": "test/Atmaca.GroundStation.Domain.Tests/Atmaca.GroundStation.Domain.Tests.abppkg",
+      "folder": "test"
+    },
+    "Atmaca.GroundStation.HttpApi.Client.ConsoleTestApp": {
+      "path": "test/Atmaca.GroundStation.HttpApi.Client.ConsoleTestApp/Atmaca.GroundStation.HttpApi.Client.ConsoleTestApp.abppkg",
+      "folder": "test"
+    },
+    "Atmaca.GroundStation.DbMigrator": {
+      "path": "src/Atmaca.GroundStation.DbMigrator/Atmaca.GroundStation.DbMigrator.abppkg",
+      "folder": "src"
+    },
+    "Atmaca.GroundStation.Blazor": {
+      "path": "src/Atmaca.GroundStation.Blazor/Atmaca.GroundStation.Blazor.abppkg",
+      "folder": "src"
+    },
+    "Atmaca.GroundStation.Domain": {
+      "path": "src/Atmaca.GroundStation.Domain/Atmaca.GroundStation.Domain.abppkg",
+      "folder": "src"
+    }
+  }
+}

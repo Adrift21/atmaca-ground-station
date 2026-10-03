@@ -1,0 +1,97 @@
+@page "/"
+@attribute [Authorize]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.Dashboard
+@inject IDashboardAppService DashboardAppService
+
+@if (Model != null)
+{
+    <div class="gs-grid gs-grid-4 gs-mb">
+        <div class="gs-card gs-kpi">
+            <div class="gs-kpi-label">@L["Dashboard:FlightsAnalysed"]</div>
+            <div class="gs-kpi-value">@Model.FlightsAnalysed</div>
+            <div class="gs-hint">@L["Dashboard:ThisWeek", Model.FlightsLastSevenDays]</div>
+        </div>
+        <div class="gs-card gs-kpi">
+            <div class="gs-kpi-label">@L["Dashboard:TotalFlightTime"]</div>
+            <div class="gs-kpi-value">@GsFormat.TotalDuration(Model.TotalFlightTime)</div>
+            <div class="gs-hint">@L["Dashboard:AcrossSessions", Model.CompletedSessionCount]</div>
+        </div>
+        <div class="gs-card gs-kpi">
+            <div class="gs-kpi-label">@L["Dashboard:CriteriaPassed"]</div>
+            <div class="gs-kpi-value gs-muted">–</div>
+            <div class="gs-hint">@L["ComingInStep", 7]</div>
+        </div>
+        <div class="gs-card gs-kpi">
+            <div class="gs-kpi-label">@L["Dashboard:NextSession"]</div>
+            @if (Model.NextSession != null)
+            {
+                <div class="gs-kpi-value gs-kpi-value-sm">@GsFormat.Date(Local(Model.NextSession.Date))</div>
+                <div class="gs-hint">@Model.NextSession.Name · @Model.NextSession.Field</div>
+            }
+            else
+            {
+                <div class="gs-kpi-value gs-kpi-value-sm gs-muted">–</div>
+                <div class="gs-hint">@L["Dashboard:NoPlannedSession"]</div>
+            }
+        </div>
+    </div>
+
+    <div class="gs-grid gs-grid-dashboard">
+        <div class="gs-card">
+            <h3>@L["Dashboard:SuccessCriteria"]</h3>
+            <p class="gs-muted">@L["ComingInStep", 7]</p>
+        </div>
+
+        <div class="gs-card">
+            <div class="gs-card-head">
+                <h3>@L["Dashboard:RecentFlights"]</h3>
+                <a href="/flights" class="gs-btn gs-btn-sm">@L["Dashboard:AllFlights"]</a>
+            </div>
+            <table class="gs-table">
+                <thead>
+                    <tr>
+                        <th>@L["Flights:Flight"]</th>
+                        <th>@L["Flights:Date"]</th>
+                        <th>@L["Flights:Pilot"]</th>
+                        <th>@L["Flights:Duration"]</th>
+                        <th>@L["Dashboard:SessionOrSet"]</th>
+                        <th>@L["Flights:Result"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var flight in Model.RecentFlights)
+                    {
+                        <tr class="gs-row-link" @onclick="() => OpenFlight(flight.Number)">
+                            <td><a href="/flights/@flight.Number"><b>#@flight.Number</b></a></td>
+                            <td class="gs-nowrap">@GsFormat.Date(Local(flight.StartTime))</td>
+                            <td><PilotName Name="@flight.PilotName" Type="@flight.PilotType" /></td>
+                            <td>@GsFormat.Duration(flight.Duration)</td>
+                            <td class="gs-nowrap">@(flight.TestSessionName ?? flight.ParameterSetName)</td>
+                            <td><ResultTag Result="@flight.OverallResult" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="gs-actions">
+                <button type="button" class="gs-btn gs-btn-primary" disabled title="@L["ComingInStep", 3]">@L["Flights:UploadLog"]</button>
+                <a href="/test-sessions" class="gs-btn">@L["Dashboard:PlanSession"]</a>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private DashboardDto? Model { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        SetPageHeader(L["Menu:Dashboard"], L["Dashboard:Subtitle"]);
+        Model = await DashboardAppService.GetAsync();
+    }
+
+    private void OpenFlight(int number)
+    {
+        NavigationManager.NavigateTo($"/flights/{number}");
+    }
+}

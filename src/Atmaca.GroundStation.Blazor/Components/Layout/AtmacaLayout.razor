@@ -1,0 +1,78 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using Volo.Abp.AspNetCore.Components.Web.Theming.Components
+@using Volo.Abp.BlazoriseUI.Components
+@using Volo.Abp.UI.Navigation
+
+@* Application layout of mockups/mockups.html: dark side menu, white top bar with page title, content area. *@
+<div class="gs-shell">
+    <aside class="gs-side">
+        <a class="gs-logo" href="/">
+            <AtmacaLogo Size="30" Color="#5B8CFF" />
+            <div>ATMACA<small>@L["AppSubtitle"]</small></div>
+        </a>
+
+        <nav class="gs-nav">
+            @if (Menu != null)
+            {
+                foreach (var item in Menu.Items)
+                {
+                    if (item.IsLeaf)
+                    {
+                        <MenuLink Item="item" />
+                    }
+                    else
+                    {
+                        <div class="gs-nav-sep">@item.DisplayName</div>
+                        foreach (var child in Leaves(item))
+                        {
+                            <MenuLink Item="child" />
+                        }
+                    }
+                }
+            }
+        </nav>
+
+        <div class="gs-side-foot">ATMACA · Group 20 · v@(AppVersion)</div>
+    </aside>
+
+    <div class="gs-main">
+        <header class="gs-top">
+            <h1>@PageLayout.Title</h1>
+            @if (PageLayout.BreadcrumbItems.Count > 0)
+            {
+                <span class="gs-crumb">@string.Join(" › ", PageLayout.BreadcrumbItems.Select(b => b.Text))</span>
+            }
+            @if (CurrentUser.IsAuthenticated)
+            {
+                <div class="gs-user">
+                    <a href="Account/Manage" class="gs-user-link" title="@L["Account:MyAccount"]">@CurrentUser.UserName@(RoleName == null ? "" : " · " + RoleName)</a>
+                    <div class="gs-avatar">@Initial</div>
+                    <button type="button" class="gs-btn gs-btn-sm" @onclick="LogOut">@L["LogOut"]</button>
+                </div>
+            }
+        </header>
+
+        <main class="gs-content">
+            <PageAlert />
+            @if (MustChangePassword)
+            {
+                @* UC-16 16.2: a temporary password must be replaced before the ground station can be used. *@
+                <div class="gs-card gs-notice">
+                    <h3>@L["Account:ChangePasswordTitle"]</h3>
+                    <p class="gs-muted">@L["Account:ChangePasswordText"]</p>
+                    <button type="button" class="gs-btn gs-btn-primary" @onclick="ChangePassword">@L["Account:ChangePassword"]</button>
+                </div>
+            }
+            else
+            {
+                @Body
+            }
+        </main>
+    </div>
+</div>
+
+<DynamicLayoutComponent />
+<UiMessageAlert />
+<UiNotificationAlert />
+<UiPageProgress />

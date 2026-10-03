@@ -1,0 +1,55 @@
+@page "/parameter-sets"
+@attribute [Authorize(GroundStationPermissions.ParameterSets.Default)]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.ParameterSets
+@using Atmaca.GroundStation.Pilots
+@inject ISafetyParameterSetAppService ParameterSetAppService
+
+<div class="gs-toolbar">
+    <button type="button" class="gs-btn gs-btn-primary" disabled title="@L["ComingInStep", 6]">@L["ParameterSets:NewSet"]</button>
+</div>
+
+<div class="gs-card gs-card-table">
+    <table class="gs-table">
+        <thead>
+            <tr>
+                <th>@L["ParameterSets:Set"]</th>
+                <th>@L["ParameterSets:Type"]</th>
+                <th>@L["ParameterSets:Version"]</th>
+                <th>@L["ParameterSets:AssignedPilots"]</th>
+                <th>@L["ParameterSets:KeyLimits"]</th>
+                <th>@L["ParameterSets:Updated"]</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var set in Sets)
+            {
+                <tr>
+                    <td><b>@set.Name</b></td>
+                    <td><span class="gs-tag @(set.Type == PilotType.Owner ? "info" : "warn")">@L[$"Enum:PilotType.{set.Type}"]</span></td>
+                    <td>v@(set.Version)</td>
+                    <td>@(set.AssignedPilots.Count == 0 ? "–" : string.Join(", ", set.AssignedPilots))</td>
+                    <td class="gs-muted">@KeyLimits(set)</td>
+                    <td>@GsFormat.Date(Local(set.UpdatedAt))</td>
+                    <td><button type="button" class="gs-btn gs-btn-sm" disabled title="@L["ComingInStep", 6]">@L["ParameterSets:Script"]</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private IReadOnlyList<SafetyParameterSetListItemDto> Sets { get; set; } = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        SetPageHeader(L["Menu:SafetyParameters"], L["ParameterSets:Subtitle"]);
+        Sets = (await ParameterSetAppService.GetListAsync()).Items;
+    }
+
+    // The owner flies with the fence off unless switched on (SC switch), so only the RTH altitude is key.
+    private static string KeyLimits(SafetyParameterSetListItemDto set) => set.Type == PilotType.Owner
+        ? $"R/H off · RTH {GsFormat.Metres(set.RthAltitude)}"
+        : $"R {GsFormat.Metres(set.RadiusR)} · H {GsFormat.Metres(set.AltitudeH)}";
+}

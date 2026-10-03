@@ -1,0 +1,21 @@
+@using Volo.Abp.UI.Navigation
+
+<NavLink class="gs-nav-link" href="@Url" Match="@(Url == "/" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+    @if (!string.IsNullOrEmpty(Item.Icon))
+    {
+        <i class="@Item.Icon gs-nav-icon"></i>
+    }
+    else
+    {
+        <span class="gs-nav-icon gs-nav-icon-box"></span>
+    }
+    <span>@Item.DisplayName</span>
+</NavLink>
+
+@code {
+    [Parameter, EditorRequired]
+    public ApplicationMenuItem Item { get; set; } = null!;
+
+    // ABP module menu items use application-relative URLs such as "~/identity/users".
+    private string Url => Item.Url?.TrimStart('~') ?? "/";
+}

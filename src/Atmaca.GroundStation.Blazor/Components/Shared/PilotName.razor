@@ -1,0 +1,21 @@
+@using Atmaca.GroundStation.Pilots
+@inherits GroundStationComponentBase
+
+@if (Name == null)
+{
+    <span class="gs-muted">–</span>
+}
+else
+{
+    <span>@Name</span>
+    @if (Type == PilotType.Guest)
+    {
+        <span class="gs-muted">&nbsp;@L["Flights:GuestSuffix"]</span>
+    }
+}
+
+@code {
+    [Parameter] public string? Name { get; set; }
+
+    [Parameter] public PilotType? Type { get; set; }
+}

@@ -1,0 +1,17 @@
+@using Atmaca.GroundStation.Flights
+@inherits GroundStationComponentBase
+
+<span class="gs-tag @CssClass">@L[$"Enum:FlightResult.{Result}"]</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public FlightResult Result { get; set; }
+
+    private string CssClass => Result switch
+    {
+        FlightResult.Pass => "ok",
+        FlightResult.Fail => "bad",
+        FlightResult.Warnings => "warn",
+        _ => "grey"
+    };
+}

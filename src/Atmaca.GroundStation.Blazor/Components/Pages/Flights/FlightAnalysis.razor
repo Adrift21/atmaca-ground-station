@@ -1,0 +1,21 @@
+@page "/flights/{Number:int}"
+@attribute [Authorize(GroundStationPermissions.Flights.Default)]
+@inherits GroundStationPageBase
+
+<div class="gs-card">
+    <div class="gs-card-head">
+        <span class="gs-tag info">@L["Flights:Flight"] #@Number</span>
+        <a href="/flights" class="gs-btn gs-btn-sm">@L["FlightAnalysis:BackToList"]</a>
+    </div>
+    <p class="gs-muted">@L["FlightAnalysis:Placeholder"]</p>
+</div>
+
+@code {
+    [Parameter]
+    public int Number { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        SetPageHeader(L["FlightAnalysis:Title"], $"{L["Menu:Flights"]} › #{Number}");
+    }
+}

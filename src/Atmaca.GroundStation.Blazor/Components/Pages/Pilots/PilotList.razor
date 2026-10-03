@@ -1,0 +1,382 @@
+@page "/pilots"
+@attribute [Authorize(GroundStationPermissions.Pilots.Default)]
+@inherits GroundStationPageBase
+@using System.ComponentModel.DataAnnotations
+@using Atmaca.GroundStation.Pilots
+@inject IPilotAppService PilotAppService
+
+<div class="gs-toolbar">
+    <label class="gs-check gs-mr-auto">
+        <input type="checkbox" @bind="ShowDeleted" @bind:after="LoadAsync" /> @L["Pilots:ShowDeleted"]
+    </label>
+    @if (CanManage)
+    {
+        <button type="button" class="gs-btn gs-btn-primary" @onclick="OpenCreateAsync">@L["Pilots:AddPilot"]</button>
+    }
+</div>
+
+<div class="gs-card gs-card-table">
+    <table class="gs-table">
+        <thead>
+            <tr>
+                <th>@L["Pilots:Pilot"]</th>
+                <th>@L["Pilots:Type"]</th>
+                <th>@L["Pilots:TransmitterProfile"]</th>
+                <th>@L["Pilots:ParameterSet"]</th>
+                <th>@L["Pilots:ShgmRegistration"]</th>
+                <th>@L["Pilots:DataConsent"]</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var pilot in Pilots)
+            {
+                <tr class="@(pilot.IsErased || pilot.IsDeleted ? "gs-row-erased" : null)">
+                    <td>
+                        <b>@pilot.Name</b>
+                        @if (pilot.IsDeleted)
+                        {
+                            <span class="gs-tag grey">@L["Pilots:DeletedTag"]</span>
+                        }
+                    </td>
+                    <td>@L[$"Enum:PilotType.{pilot.Type}"]</td>
+                    <td>@(pilot.ProfileName ?? "–")</td>
+                    <td>
+                        @(pilot.ParameterSetName ?? "–")
+                        @if (pilot.ParameterSetVersion != null)
+                        {
+                            <span class="gs-muted"> v@(pilot.ParameterSetVersion)</span>
+                        }
+                    </td>
+                    <td>
+                        @if (pilot.IsErased)
+                        {
+                            <span class="gs-muted">–</span>
+                        }
+                        else if (pilot.ShgmRegistered)
+                        {
+                            <span class="gs-tag ok">@L["Pilots:Registered"]</span>
+                        }
+                        else
+                        {
+                            <span class="gs-tag warn">@L["Pilots:Pending"]</span>
+                        }
+                    </td>
+                    <td>
+                        @if (pilot.IsErased)
+                        {
+                            <span class="gs-tag grey">@L["Pilots:Erased"]</span>
+                        }
+                        else if (pilot.DataConsent)
+                        {
+                            @L["Pilots:Yes"]
+                        }
+                        else
+                        {
+                            <span class="gs-tag warn">@L["Pilots:NoConsent"]</span>
+                        }
+                    </td>
+                    <td class="gs-nowrap gs-actions-cell">
+                        @if (CanManage)
+                        {
+                            @if (!pilot.IsDeleted && !pilot.IsErased)
+                            {
+                                <button type="button" class="gs-btn gs-btn-sm" @onclick="() => OpenEditAsync(pilot.Id)">@L["Edit"]</button>
+                            }
+                            else if (!pilot.IsDeleted)
+                            {
+                                @* An erased pilot can no longer be edited, only removed from the lists. *@
+                                <button type="button" class="gs-btn gs-btn-sm gs-btn-danger" @onclick="() => DeleteAsync(pilot.Id, pilot.Name)">@L["Pilots:Delete"]</button>
+                            }
+                            else if (!pilot.IsErased)
+                            {
+                                @* A KVKK request can come after the pilot was deleted. *@
+                                <button type="button" class="gs-btn gs-btn-sm gs-btn-danger" @onclick="() => EraseAsync(pilot.Id, pilot.Name, pilot.Number)">@L["Pilots:Erase"]</button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="gs-table-foot gs-muted">@L["Pilots:EraseHint"]</div>
+</div>
+
+<GsModal Visible="@(Form != null)" Title="@(EditingId == null ? L["Pilots:AddPilotTitle"] : L["Pilots:EditPilotTitle"])">
+    @if (Form != null)
+    {
+        <EditForm Model="Form" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <FormErrors Errors="Errors" />
+            <div class="gs-form-grid">
+                <div class="gs-field">
+                    <label for="pilot-name">@L["Pilots:Name"]</label>
+                    <InputText id="pilot-name" class="gs-input" @bind-Value="Form.Name" />
+                    <ValidationMessage For="() => Form.Name" />
+                </div>
+                <div class="gs-field">
+                    <label for="pilot-type">@L["Pilots:PilotType"]</label>
+                    <select id="pilot-type" class="gs-input" @bind="Form.Type" @bind:after="OnTypeChanged">
+                        @foreach (var type in Enum.GetValues<PilotType>())
+                        {
+                            <option value="@type">@L[$"Enum:PilotType.{type}"]</option>
+                        }
+                    </select>
+                </div>
+                <div class="gs-field gs-span-2">
+                    <label for="pilot-profile">@L["Pilots:TransmitterProfile"]</label>
+                    <select id="pilot-profile" class="gs-input" @bind="Form.PilotProfileId">
+                        <option value="">@L["Pilots:Select"]</option>
+                        @foreach (var profile in AllowedProfiles)
+                        {
+                            <option value="@profile.Id">@profile.Name</option>
+                        }
+                    </select>
+                    <span class="gs-hint">@L["Pilots:ProfileHint"]</span>
+                    <ValidationMessage For="() => Form.PilotProfileId" />
+                </div>
+                <div class="gs-field gs-span-2">
+                    <label for="pilot-set">@L["Pilots:SafetyParameterSetField"]</label>
+                    <select id="pilot-set" class="gs-input" @bind="Form.SafetyParameterSetId">
+                        <option value="">@L["Pilots:Select"]</option>
+                        @foreach (var set in AllowedSets)
+                        {
+                            <option value="@set.Id">@set.Name (v@(set.Version))@(set.IsLatest ? "" : $" – {L["Pilots:OlderVersion"]}")</option>
+                        }
+                    </select>
+                    <span class="gs-hint">@L["Pilots:SetHint"]</span>
+                    <ValidationMessage For="() => Form.SafetyParameterSetId" />
+                </div>
+                <div class="gs-field">
+                    <span class="gs-field-label">@L["Pilots:ShgmRegistrationField"]</span>
+                    <label class="gs-check">
+                        <InputCheckbox @bind-Value="Form.ShgmRegistered" /> @L["Pilots:RegisteredOn"]
+                    </label>
+                    <input type="date" class="gs-input" aria-label="@L["Pilots:RegisteredOn"]" @bind="Form.RegistrationDate" disabled="@(!Form.ShgmRegistered)" />
+                </div>
+                <div class="gs-field">
+                    <span class="gs-field-label">@L["Pilots:ConsentField"]</span>
+                    <label class="gs-check">
+                        <InputCheckbox @bind-Value="Form.DataConsent" /> @L["Pilots:ConsentGiven"]
+                    </label>
+                    <input type="date" class="gs-input" aria-label="@L["Pilots:ConsentGiven"]" @bind="Form.DataConsentDate" disabled="@(!Form.DataConsent)" />
+                    <span class="gs-hint">@L["Pilots:ConsentHint"]</span>
+                </div>
+            </div>
+            <div class="gs-modal-actions">
+                @if (EditingId != null)
+                {
+                    <button type="button" class="gs-btn gs-btn-danger" @onclick="() => DeleteAsync(EditingId.Value, Form.Name)" disabled="@Busy">@L["Pilots:Delete"]</button>
+                    <button type="button" class="gs-btn gs-btn-danger gs-mr-auto" @onclick="() => EraseAsync(EditingId.Value, Form.Name, EditingNumber)" disabled="@Busy">@L["Pilots:Erase"]</button>
+                }
+                <button type="button" class="gs-btn" @onclick="CloseForm">@L["Cancel"]</button>
+                <button type="submit" class="gs-btn gs-btn-primary" disabled="@Busy">@L["Pilots:SavePilot"]</button>
+            </div>
+        </EditForm>
+    }
+</GsModal>
+
+@code {
+    private IReadOnlyList<PilotListItemDto> Pilots { get; set; } = [];
+    private bool CanManage { get; set; }
+    private bool ShowDeleted { get; set; }
+
+    private PilotForm? Form { get; set; }
+    private Guid? EditingId { get; set; }
+    private int EditingNumber { get; set; }
+    private PilotFormOptionsDto Options { get; set; } = new();
+    private IReadOnlyList<string> Errors { get; set; } = [];
+    private bool Busy { get; set; }
+
+    // A guest may only get guest settings (UC-17 step 6); the server checks the same rule.
+    private IEnumerable<PilotProfileLookupDto> AllowedProfiles =>
+        Options.Profiles.Where(p => Form?.Type != PilotType.Guest || p.Type == PilotType.Guest);
+
+    private IEnumerable<ParameterSetLookupDto> AllowedSets =>
+        Options.ParameterSets.Where(s => Form?.Type != PilotType.Guest || s.Type == PilotType.Guest);
+
+    protected override async Task OnInitializedAsync()
+    {
+        SetPageHeader(L["Menu:Pilots"], L["Pilots:Subtitle"]);
+        CanManage = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.Pilots.Manage);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        Pilots = (await PilotAppService.GetListAsync(new GetPilotListInput { IncludeDeleted = ShowDeleted })).Items;
+    }
+
+    private async Task OpenCreateAsync()
+    {
+        Errors = [];
+        EditingId = null;
+        Options = await PilotAppService.GetFormOptionsAsync(null);
+        Form = new PilotForm { Type = PilotType.Guest };
+        OnTypeChanged();
+    }
+
+    private async Task OpenEditAsync(Guid id)
+    {
+        Errors = [];
+        var pilot = await PilotAppService.GetAsync(id);
+        Options = await PilotAppService.GetFormOptionsAsync(id);
+        EditingId = id;
+        EditingNumber = pilot.Number;
+        Form = new PilotForm
+        {
+            Name = pilot.Name,
+            Type = pilot.Type,
+            PilotProfileId = pilot.PilotProfileId,
+            SafetyParameterSetId = pilot.SafetyParameterSetId,
+            ShgmRegistered = pilot.ShgmRegistered,
+            RegistrationDate = pilot.RegistrationDate.HasValue ? Local(pilot.RegistrationDate.Value).Date : null,
+            DataConsent = pilot.DataConsent,
+            DataConsentDate = pilot.DataConsentDate.HasValue ? Local(pilot.DataConsentDate.Value).Date : null
+        };
+    }
+
+    /// <summary>Keeps the selections valid when the type changes; preselects the only guest profile.</summary>
+    private void OnTypeChanged()
+    {
+        if (Form == null)
+        {
+            return;
+        }
+
+        if (!AllowedProfiles.Any(p => p.Id == Form.PilotProfileId))
+        {
+            Form.PilotProfileId = AllowedProfiles.Count() == 1 ? AllowedProfiles.First().Id : null;
+        }
+
+        if (!AllowedSets.Any(s => s.Id == Form.SafetyParameterSetId))
+        {
+            Form.SafetyParameterSetId = null;
+        }
+    }
+
+    private void CloseForm()
+    {
+        Form = null;
+        EditingId = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        var input = new CreateUpdatePilotDto
+        {
+            Name = Form!.Name,
+            Type = Form.Type,
+            PilotProfileId = Form.PilotProfileId,
+            SafetyParameterSetId = Form.SafetyParameterSetId,
+            ShgmRegistered = Form.ShgmRegistered,
+            RegistrationDate = Form.ShgmRegistered && Form.RegistrationDate.HasValue
+                ? UserTimeZone.ToUtc(Form.RegistrationDate.Value.Date) : null,
+            DataConsent = Form.DataConsent,
+            DataConsentDate = Form.DataConsent && Form.DataConsentDate.HasValue
+                ? UserTimeZone.ToUtc(Form.DataConsentDate.Value.Date) : null
+        };
+
+        Busy = true;
+        Errors = await SubmitAsync(async () =>
+        {
+            if (EditingId == null)
+            {
+                await PilotAppService.CreateAsync(input);
+            }
+            else
+            {
+                await PilotAppService.UpdateAsync(EditingId.Value, input);
+            }
+        });
+        Busy = false;
+
+        if (Errors.Count == 0)
+        {
+            CloseForm();
+            await LoadAsync();
+            await Notify.Success(L["Form:Saved"]);
+        }
+    }
+
+    /// <summary>Soft delete, from the edit form or from the row of an erased pilot: the flights keep the name.</summary>
+    private async Task DeleteAsync(Guid id, string name)
+    {
+        if (!await Message.Confirm(L["Pilots:DeleteConfirm", name]))
+        {
+            return;
+        }
+
+        Busy = true;
+        var errors = await SubmitAsync(() => PilotAppService.DeleteAsync(id));
+        Busy = false;
+
+        if (Form != null)
+        {
+            Errors = errors;
+        }
+        else if (errors.Count > 0)
+        {
+            await Message.Warn(string.Join(" ", errors));
+        }
+
+        if (errors.Count == 0)
+        {
+            CloseForm();
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>KVKK erase, from the edit form or from the row of a deleted pilot.</summary>
+    private async Task EraseAsync(Guid id, string name, int number)
+    {
+        if (!await Message.Confirm(L["Pilots:EraseConfirm", name, number]))
+        {
+            return;
+        }
+
+        Busy = true;
+        var errors = await SubmitAsync(() => PilotAppService.EraseAsync(id));
+        Busy = false;
+
+        if (Form != null)
+        {
+            Errors = errors;
+        }
+        else if (errors.Count > 0)
+        {
+            await Message.Warn(string.Join(" ", errors));
+        }
+
+        if (errors.Count == 0)
+        {
+            CloseForm();
+            await LoadAsync();
+        }
+    }
+
+    private sealed class PilotForm
+    {
+        [Required(ErrorMessage = "Name is required.")]
+        [StringLength(PilotConsts.MaxNameLength, ErrorMessage = "Name can have at most {1} characters.")]
+        public string Name { get; set; } = string.Empty;
+
+        public PilotType Type { get; set; }
+
+        [Required(ErrorMessage = "Transmitter profile is required.")]
+        public Guid? PilotProfileId { get; set; }
+
+        [Required(ErrorMessage = "Safety parameter set is required.")]
+        public Guid? SafetyParameterSetId { get; set; }
+
+        public bool ShgmRegistered { get; set; }
+
+        /// <summary>Local date.</summary>
+        public DateTime? RegistrationDate { get; set; }
+
+        public bool DataConsent { get; set; }
+
+        /// <summary>Local date.</summary>
+        public DateTime? DataConsentDate { get; set; }
+    }
+}

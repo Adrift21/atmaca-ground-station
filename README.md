@@ -1,0 +1,70 @@
+# ATMACA Ground Station – başlangıç paketi
+
+Bu klasör, yer istasyonunun Claude Code ile geliştirilmesi için hazırlandı. Drone olmadan çalışmaya başlamak için gereken her şey burada.
+
+## İçerik
+- `CLAUDE.md` – Claude Code'un her oturumda okuyacağı proje özeti: mimari, varlıklar, kurallar, iş sırası
+- `docs/RAD.pdf`, `docs/UI_Mockups.pdf` – gereksinimler ve tıklanabilir ekran tasarımları
+- `docs/inav-notes.md` – şimdiye kadar doğrulanan INAV bilgileri (script üreteci için)
+- `mockups/mockups.html` – arayüzün renk/düzen referansı (tarayıcıda açılır)
+- `tools/synthlog.py` – değerleri bilinen sentetik uçuş logları üretir
+- `tools/metrics_ref.py` – metriklerin referans (Python) uygulaması = C# motorunun şartnamesi
+- `tools/check_truth.py` – referans metrikleri beklenen değerlerle karşılaştırır
+- `samples/` – üretilmiş 5 sentetik uçuş + `*.truth.json` beklenen sonuçlar
+
+## Başlarken
+1. Bu klasörü yeni bir Git deposunun köküne kopyalayın.
+2. Gerekenler: .NET SDK (ABP'nin istediği sürüm), ABP CLI, Docker, Python 3.
+3. Kontrol: `cd tools && python synthlog.py ../samples && python check_truth.py ../samples` → `FAILURES: 0`
+4. Claude Code'u klasörde başlatıp örneğin şunu yazın:
+   „CLAUDE.md'yi oku ve iş sırasının 1. adımını yap: ABP çözüm iskeleti, varlıklar, migration ve mock-up'lardaki örnek veriler.“
+
+## Çözüm (`Atmaca.GroundStation`)
+ABP 10.4 katmanlı uygulama şablonu, Blazor Server, LeptonX Lite, EF Core + PostgreSQL, .NET 10.
+
+| Proje | İçerik |
+|---|---|
+| `src/…Domain.Shared` | enum'lar, sabitler, metrik kataloğu (`Metrics/MetricDefinitions`), `en.json` metinleri |
+| `src/…Domain` | varlıklar (`Pilots`, `Fleet`, `Flights`, `TestSessions`, `ParameterSets`), seed (`Data/`) |
+| `src/…Application(.Contracts)` | izinler (`GroundStation.*`), liste servisleri, DTO'lar |
+| `src/…EntityFrameworkCore` | `GroundStationDbContextModelCreatingExtensions`, migration'lar |
+| `src/…Blazor` | `AtmacaLayout` (mock-up düzeni), sayfalar, `wwwroot/atmaca.css` |
+| `test/…` | Domain birim testleri, SQLite üzerinde seed + servis testleri |
+
+## Geliştirme ortamında çalıştırma
+Gerekenler: .NET 10 SDK, ABP CLI (`dotnet tool install -g Volo.Abp.Studio.Cli`), Node.js, kurulu bir PostgreSQL.
+
+```powershell
+abp install-libs                              # istemci kütüphaneleri (wwwroot/libs, Git'te yok)
+./etc/scripts/local-db.ps1 start              # özel PostgreSQL cluster: localhost:5433, kullanıcı "atmaca"
+dotnet run --project src/Atmaca.GroundStation.DbMigrator   # migration + seed
+dotnet run --project src/Atmaca.GroundStation.Blazor       # https://localhost:44307  (admin / 1q2w3E*)
+dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
+```
+
+- `local-db.ps1`, kurulu PostgreSQL'in programlarıyla `%LOCALAPPDATA%\AtmacaGroundStation\pgdata` içinde ayrı bir
+  cluster açar (yönetici yetkisi gerekmez, kurulu sunucuya dokunmaz) ve bağlantı dizesini Git'e girmeyen
+  `appsettings.secrets.json` dosyalarına yazar. Bilgisayar yeniden başlayınca `start` tekrar çalıştırılır.
+  Kendi PostgreSQL'inizi kullanmak için bu iki dosyaya `ConnectionStrings:Default` yazmanız yeterli.
+- Mock-up'lardaki örnek veriler (pilotlar, setler, oturumlar, uçuş #16–#23) `GroundStation:DemoData:IsEnabled`
+  ile kapatılabilir (ortam değişkeni `GroundStation__DemoData__IsEnabled=false`). Demo loglarının orijinal dosyası
+  ve telemetrisi yoktur; telemetri adım 3'teki içe aktarıcıyla gelecek.
+- Tüm zamanlar veritabanında UTC; arayüz `Abp.Timing.TimeZone` ayarına göre gösterir (varsayılan Europe/Istanbul).
+
+## Hesaplar, roller, pilotlar
+- İki rol: **Administrator** (ABP'nin `admin` rolü, tüm izinler) ve **Analyst** (uçuşlar, analiz, oturumlar, dışa aktarma;
+  parametre setleri salt okunur). İzinler `Domain.Shared/Permissions/GroundStationPermissions.cs` içinde.
+- Demo hesapları: `kaan`, `umut` (Administrator), `ali`, `supervisor` (Analyst), `test` (pasif); geçici şifre `1q2w3E*`.
+  Geçici şifreyle giren kullanıcı, kendi şifresini “My account” sayfasında belirleyene kadar uygulamayı kullanamaz
+  (UC-16 16.2). ABP'nin `ShouldChangePasswordOnNextLogin` bayrağı **kullanılmaz**: açık kaynak ABP bu bayrakta girişi
+  reddediyor ve şifre değiştirme ekranı ticari modülde (bkz. `Identity/TemporaryPasswordExtensions.cs`).
+- Son aktif Administrator pasifleştirilemez, rolü düşürülemez, silinemez (ABP'nin kendi kullanıcı API'si dahil);
+  kimse kendi hesabını silemez.
+- 5 hatalı girişte hesap 5 dakika kilitlenir; kendi kendine kayıt kapalı.
+- Pilotlar numaralıdır (numara hiç tekrar verilmez); misafir pilota yalnızca misafir profili ve misafir seti atanabilir.
+- **Silme** (kullanıcı ve pilot) yumuşak silmedir: kayıt listelerden ve seçimlerden kalkar, geçmiş kayıtlar (uçuşlar,
+  yüklenen loglar, scriptler) kimin uçurduğunu/yüklediğini göstermeye devam eder. Silinen pilotlar Pilotlar sayfasında
+  “Show deleted pilots” ile görülür; uçuş filtresinde “(deleted)” ekiyle kalır.
+- **Erase personal data** ise KVKK silme talebi içindir (UC-17): ad, SHGM kaydı ve rıza silinir, uçuşlar “Pilot #n”
+  olur; silinmiş pilotlar için de çalışır. Veri rızası olmayan pilotun uçuşları da “Pilot #n” olarak görünür.
+- Üretim için OpenIddict sertifikası: `dotnet dev-certs https -v -ep openiddict.pfx -p <parola>` (bkz. ABP belgeleri).

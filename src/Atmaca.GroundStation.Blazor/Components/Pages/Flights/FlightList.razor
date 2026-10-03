@@ -1,0 +1,177 @@
+@page "/flights"
+@attribute [Authorize(GroundStationPermissions.Flights.Default)]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.Flights
+@inject IFlightAppService FlightAppService
+
+<div class="gs-toolbar">
+    <button type="button" class="gs-btn" disabled title="@L["ComingInStep", 9]">@L["Flights:Compare", Selected.Count]</button>
+    <button type="button" class="gs-btn gs-btn-primary" disabled title="@L["ComingInStep", 3]">@L["Flights:UploadLog"]</button>
+</div>
+
+<div class="gs-card gs-filter-bar gs-mb">
+    <div class="gs-field gs-w-200">
+        <label for="filter-pilot">@L["Flights:Pilot"]</label>
+        <select id="filter-pilot" class="gs-input" @bind="PilotId" @bind:after="ReloadAsync">
+            <option value="">@L["Flights:AllPilots"]</option>
+            @foreach (var pilot in Options.Pilots)
+            {
+                <option value="@pilot.Id">@pilot.Name</option>
+            }
+        </select>
+    </div>
+    <div class="gs-field gs-w-200">
+        <label for="filter-session">@L["Flights:TestSession"]</label>
+        <select id="filter-session" class="gs-input" @bind="TestSessionId" @bind:after="ReloadAsync">
+            <option value="">@L["Flights:AllSessions"]</option>
+            @foreach (var session in Options.TestSessions)
+            {
+                <option value="@session.Id">@session.Name</option>
+            }
+        </select>
+    </div>
+    <div class="gs-field gs-w-170">
+        <label for="filter-result">@L["Flights:Result"]</label>
+        <select id="filter-result" class="gs-input" @bind="Result" @bind:after="ReloadAsync">
+            <option value="">@L["Flights:AnyResult"]</option>
+            @foreach (var result in Enum.GetValues<FlightResult>())
+            {
+                <option value="@result">@L[$"Enum:FlightResult.{result}"]</option>
+            }
+        </select>
+    </div>
+    <div class="gs-field gs-w-150">
+        <label for="filter-from">@L["Flights:DateFrom"]</label>
+        <input id="filter-from" type="date" class="gs-input" @bind="From" @bind:after="ReloadAsync" />
+    </div>
+    <div class="gs-field gs-w-150">
+        <label for="filter-to">@L["Flights:DateTo"]</label>
+        <input id="filter-to" type="date" class="gs-input" @bind="To" @bind:after="ReloadAsync" />
+    </div>
+</div>
+
+<div class="gs-card gs-card-table">
+    <table class="gs-table">
+        <thead>
+            <tr>
+                <th class="gs-col-check"></th>
+                <th>@L["Flights:Flight"]</th>
+                <th>@L["Flights:Date"]</th>
+                <th>@L["Flights:Pilot"]</th>
+                <th>@L["Flights:Battery"]</th>
+                <th>@L["Flights:Duration"]</th>
+                <th>@L["Flights:MaxDistance"]</th>
+                <th>@L["Flights:SessionOrSet"]</th>
+                <th>@L["Flights:Result"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var flight in Flights)
+            {
+                <tr class="gs-row-link" @onclick="() => OpenFlight(flight.Number)">
+                    <td class="gs-col-check" @onclick:stopPropagation="true">
+                        <input type="checkbox" checked="@Selected.Contains(flight.Id)" @onchange="() => ToggleSelection(flight.Id)" />
+                    </td>
+                    <td><a href="/flights/@flight.Number"><b>#@flight.Number</b></a></td>
+                    <td class="gs-nowrap">@GsFormat.DateTime(Local(flight.StartTime))</td>
+                    <td><PilotName Name="@flight.PilotName" Type="@flight.PilotType" /></td>
+                    <td>@(flight.BatteryLabel ?? "–")</td>
+                    <td>@GsFormat.Duration(flight.Duration)</td>
+                    <td>@GsFormat.Metres(flight.MaxDistance)</td>
+                    <td>
+                        @(flight.TestSessionName ?? "–")
+                        @if (flight.ParameterSetName != null)
+                        {
+                            <span class="gs-muted"> · @flight.ParameterSetName v@(flight.ParameterSetVersion)</span>
+                        }
+                    </td>
+                    <td><ResultTag Result="@flight.OverallResult" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="gs-table-foot">
+        @if (TotalCount == 0)
+        {
+            <span class="gs-muted">@L["Flights:Empty"]</span>
+        }
+        else
+        {
+            <span class="gs-muted">@L["Flights:Showing", Flights.Count, TotalCount]</span>
+            @if (TotalCount > PageSize)
+            {
+                <span class="gs-pager">
+                    <button type="button" class="gs-btn gs-btn-sm" disabled="@(PageIndex == 0)" @onclick="() => GoToPageAsync(PageIndex - 1)">@L["Flights:Previous"]</button>
+                    <button type="button" class="gs-btn gs-btn-sm" disabled="@((PageIndex + 1) * PageSize >= TotalCount)" @onclick="() => GoToPageAsync(PageIndex + 1)">@L["Flights:Next"]</button>
+                </span>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private const int PageSize = 20;
+
+    private FlightFilterOptionsDto Options { get; set; } = new();
+    private IReadOnlyList<FlightListItemDto> Flights { get; set; } = [];
+    private int TotalCount { get; set; }
+    private int PageIndex { get; set; }
+    private HashSet<Guid> Selected { get; } = [];
+
+    private Guid? PilotId { get; set; }
+    private Guid? TestSessionId { get; set; }
+    private FlightResult? Result { get; set; }
+    private DateTime? From { get; set; }
+    private DateTime? To { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        SetPageHeader(L["Menu:Flights"], L["Flights:Subtitle"]);
+        Options = await FlightAppService.GetFilterOptionsAsync();
+        await LoadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        PageIndex = 0;
+        await LoadAsync();
+    }
+
+    private async Task GoToPageAsync(int pageIndex)
+    {
+        PageIndex = pageIndex;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await FlightAppService.GetListAsync(new GetFlightListInput
+        {
+            PilotId = PilotId,
+            TestSessionId = TestSessionId,
+            Result = Result,
+            // The date inputs are local dates of the user; whole days, "To" inclusive.
+            From = From.HasValue ? UserTimeZone.ToUtc(From.Value.Date) : null,
+            To = To.HasValue ? UserTimeZone.ToUtc(To.Value.Date.AddDays(1)) : null,
+            SkipCount = PageIndex * PageSize,
+            MaxResultCount = PageSize
+        });
+
+        Flights = result.Items;
+        TotalCount = (int)result.TotalCount;
+    }
+
+    private void ToggleSelection(Guid flightId)
+    {
+        if (!Selected.Remove(flightId))
+        {
+            Selected.Add(flightId);
+        }
+    }
+
+    private void OpenFlight(int number)
+    {
+        NavigationManager.NavigateTo($"/flights/{number}");
+    }
+}

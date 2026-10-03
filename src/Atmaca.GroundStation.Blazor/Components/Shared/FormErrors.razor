@@ -1,0 +1,19 @@
+@inherits GroundStationComponentBase
+
+@* Rule violations returned by the server, named per field and rule (NFR-U6). *@
+@if (Errors is { Count: > 0 })
+{
+    <div class="gs-error-box" role="alert">
+        <b>@L["Form:RulesViolated"]</b>
+        <ul>
+            @foreach (var error in Errors)
+            {
+                <li>@error</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<string>? Errors { get; set; }
+}

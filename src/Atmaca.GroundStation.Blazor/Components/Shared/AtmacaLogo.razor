@@ -1,0 +1,10 @@
+@* Hawk silhouette of the mock-ups. *@
+<svg width="@Size" height="@Size" viewBox="0 0 30 30" aria-hidden="true">
+    <path d="M2 18 L15 6 L28 18 L20 16 L15 24 L10 16 Z" fill="@Color" />
+</svg>
+
+@code {
+    [Parameter] public int Size { get; set; } = 30;
+
+    [Parameter] public string Color { get; set; } = "#2B5FD9";
+}

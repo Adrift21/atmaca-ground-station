@@ -1,0 +1,318 @@
+@page "/users"
+@attribute [Authorize(IdentityPermissions.Users.Default)]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.Identity
+@using Atmaca.GroundStation.Users
+@using System.ComponentModel.DataAnnotations
+@using Volo.Abp.Identity
+@inject IUserAccountAppService UserAccountAppService
+
+<div class="gs-toolbar">
+    @if (CanCreate)
+    {
+        <button type="button" class="gs-btn gs-btn-primary" @onclick="OpenCreate">@L["Users:NewUser"]</button>
+    }
+</div>
+
+<div class="gs-card gs-card-table">
+    <table class="gs-table">
+        <thead>
+            <tr>
+                <th>@L["Users:Name"]</th>
+                <th>@L["Users:UserName"]</th>
+                <th>@L["Users:Email"]</th>
+                <th>@L["Users:Role"]</th>
+                <th>@L["Users:Status"]</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in Users)
+            {
+                <tr class="@(user.IsActive ? null : "gs-row-erased")">
+                    <td><b>@FullName(user)</b></td>
+                    <td>@user.UserName</td>
+                    <td>@user.Email</td>
+                    <td>@RoleName(user.Role)</td>
+                    <td>
+                        <span class="gs-tag @(user.IsActive ? "ok" : "grey")">@(user.IsActive ? L["Users:Active"] : L["Users:Deactivated"])</span>
+                        @if (user.IsLockedOut)
+                        {
+                            <span class="gs-tag bad">@L["Users:LockedOut"]</span>
+                        }
+                        @if (user.MustChangePassword && user.IsActive)
+                        {
+                            <span class="gs-tag info">@L["Users:MustChangePassword"]</span>
+                        }
+                    </td>
+                    <td class="gs-nowrap gs-actions-cell">
+                        @if (CanUpdate)
+                        {
+                            <button type="button" class="gs-btn gs-btn-sm" @onclick="() => OpenEdit(user)">@L["Edit"]</button>
+                            <button type="button" class="gs-btn gs-btn-sm" @onclick="() => OpenResetPassword(user)">@L["Users:ResetPassword"]</button>
+                        }
+                        @if (CanDelete && user.Id != CurrentUser.Id)
+                        {
+                            <button type="button" class="gs-btn gs-btn-sm gs-btn-danger" @onclick="() => DeleteAsync(user)">@L["Users:Delete"]</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="gs-table-foot gs-muted">@L["Users:LastAdminHint"]</div>
+</div>
+
+<GsModal Visible="@(Form != null)" Title="@(EditingId == null ? L["Users:NewUserTitle"] : L["Users:EditUserTitle"])">
+    @if (Form != null)
+    {
+        <EditForm Model="Form" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            <FormErrors Errors="Errors" />
+            <div class="gs-form-grid">
+                <div class="gs-field">
+                    <label for="user-name">@L["Users:UserName"]</label>
+                    <InputText id="user-name" class="gs-input" @bind-Value="Form.UserName" disabled="@(EditingId != null)" />
+                    <ValidationMessage For="() => Form.UserName" />
+                </div>
+                <div class="gs-field">
+                    <label for="user-role">@L["Users:Role"]</label>
+                    <InputSelect id="user-role" class="gs-input" @bind-Value="Form.Role">
+                        @foreach (var role in GroundStationRoles.All)
+                        {
+                            <option value="@role">@RoleName(role)</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="gs-field">
+                    <label for="user-first-name">@L["Users:FirstName"]</label>
+                    <InputText id="user-first-name" class="gs-input" @bind-Value="Form.Name" />
+                    <ValidationMessage For="() => Form.Name" />
+                </div>
+                <div class="gs-field">
+                    <label for="user-surname">@L["Users:Surname"]</label>
+                    <InputText id="user-surname" class="gs-input" @bind-Value="Form.Surname" />
+                    <ValidationMessage For="() => Form.Surname" />
+                </div>
+                <div class="gs-field gs-span-2">
+                    <label for="user-email">@L["Users:Email"]</label>
+                    <InputText id="user-email" type="email" class="gs-input" @bind-Value="Form.Email" />
+                    <ValidationMessage For="() => Form.Email" />
+                </div>
+                @if (EditingId == null)
+                {
+                    <div class="gs-field gs-span-2">
+                        <label for="user-password">@L["Users:InitialPassword"]</label>
+                        <InputText id="user-password" type="password" autocomplete="new-password" class="gs-input" @bind-Value="Form.Password" />
+                        <span class="gs-hint">@L["Users:InitialPasswordHint"]</span>
+                        <ValidationMessage For="() => Form.Password" />
+                    </div>
+                }
+                <label class="gs-check gs-span-2">
+                    <InputCheckbox @bind-Value="Form.IsActive" /> @L["Users:IsActive"]
+                </label>
+            </div>
+            <div class="gs-modal-actions">
+                <button type="button" class="gs-btn" @onclick="CloseForm">@L["Cancel"]</button>
+                <button type="submit" class="gs-btn gs-btn-primary" disabled="@Busy">@L["Save"]</button>
+            </div>
+        </EditForm>
+    }
+</GsModal>
+
+<GsModal Visible="@(PasswordUser != null)" Title="@(PasswordUser == null ? "" : L["Users:ResetPasswordTitle", FullName(PasswordUser)])">
+    @if (PasswordUser != null)
+    {
+        <EditForm Model="PasswordForm" OnValidSubmit="ResetPasswordAsync">
+            <DataAnnotationsValidator />
+            <FormErrors Errors="Errors" />
+            <div class="gs-field">
+                <label for="user-temp-password">@L["Users:TemporaryPassword"]</label>
+                <InputText id="user-temp-password" type="password" autocomplete="new-password" class="gs-input" @bind-Value="PasswordForm.NewPassword" />
+                <span class="gs-hint">@L["Users:TemporaryPasswordHint"]</span>
+                <ValidationMessage For="() => PasswordForm.NewPassword" />
+            </div>
+            <div class="gs-modal-actions">
+                <button type="button" class="gs-btn" @onclick="() => PasswordUser = null">@L["Cancel"]</button>
+                <button type="submit" class="gs-btn gs-btn-primary" disabled="@Busy">@L["Users:SetPassword"]</button>
+            </div>
+        </EditForm>
+    }
+</GsModal>
+
+@code {
+    private IReadOnlyList<UserAccountDto> Users { get; set; } = [];
+    private bool CanCreate { get; set; }
+    private bool CanUpdate { get; set; }
+    private bool CanDelete { get; set; }
+
+    private UserForm? Form { get; set; }
+    private Guid? EditingId { get; set; }
+    private UserAccountDto? PasswordUser { get; set; }
+    private ResetUserPasswordDto PasswordForm { get; set; } = new();
+    private IReadOnlyList<string> Errors { get; set; } = [];
+    private bool Busy { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        SetPageHeader(L["Menu:Users"], L["Users:Subtitle"]);
+        CanCreate = await AuthorizationService.IsGrantedAsync(IdentityPermissions.Users.Create);
+        CanUpdate = await AuthorizationService.IsGrantedAsync(IdentityPermissions.Users.Update);
+        CanDelete = await AuthorizationService.IsGrantedAsync(IdentityPermissions.Users.Delete);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        Users = (await UserAccountAppService.GetListAsync()).Items;
+    }
+
+    private string RoleName(string? role) => role == null ? "–" : L[$"Role:{role}"];
+
+    private static string FullName(UserAccountDto user) =>
+        string.IsNullOrWhiteSpace(user.Name) ? user.UserName : $"{user.Name} {user.Surname}".Trim();
+
+    private void OpenCreate()
+    {
+        Errors = [];
+        EditingId = null;
+        Form = new UserForm { IsNew = true };
+    }
+
+    private void OpenEdit(UserAccountDto user)
+    {
+        Errors = [];
+        EditingId = user.Id;
+        Form = new UserForm
+        {
+            IsNew = false,
+            UserName = user.UserName,
+            Name = user.Name,
+            Surname = user.Surname,
+            Email = user.Email,
+            Role = user.Role ?? GroundStationRoles.Analyst,
+            IsActive = user.IsActive
+        };
+    }
+
+    private void CloseForm()
+    {
+        Form = null;
+        EditingId = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        Busy = true;
+        Errors = await SubmitAsync(async () =>
+        {
+            if (EditingId == null)
+            {
+                await UserAccountAppService.CreateAsync(new CreateUserAccountDto
+                {
+                    UserName = Form!.UserName,
+                    Password = Form.Password ?? string.Empty,
+                    Name = Form.Name,
+                    Surname = Form.Surname,
+                    Email = Form.Email,
+                    Role = Form.Role,
+                    IsActive = Form.IsActive
+                });
+            }
+            else
+            {
+                await UserAccountAppService.UpdateAsync(EditingId.Value, new UpdateUserAccountDto
+                {
+                    Name = Form!.Name,
+                    Surname = Form.Surname,
+                    Email = Form.Email,
+                    Role = Form.Role,
+                    IsActive = Form.IsActive
+                });
+            }
+        });
+        Busy = false;
+
+        if (Errors.Count == 0)
+        {
+            CloseForm();
+            await LoadAsync();
+            await Notify.Success(L["Form:Saved"]);
+        }
+    }
+
+    private async Task DeleteAsync(UserAccountDto user)
+    {
+        var name = FullName(user);
+        if (!await Message.Confirm(L["Users:DeleteConfirm", name]))
+        {
+            return;
+        }
+
+        // Rule violations (last active Administrator) go to a message box; no form is open here.
+        var errors = await SubmitAsync(() => UserAccountAppService.DeleteAsync(user.Id));
+        if (errors.Count > 0)
+        {
+            await Message.Warn(string.Join(" ", errors));
+            return;
+        }
+
+        await LoadAsync();
+        await Notify.Success(L["Users:DeletedMessage", name]);
+    }
+
+    private void OpenResetPassword(UserAccountDto user)
+    {
+        Errors = [];
+        PasswordForm = new ResetUserPasswordDto();
+        PasswordUser = user;
+    }
+
+    private async Task ResetPasswordAsync()
+    {
+        var user = PasswordUser!;
+        Busy = true;
+        Errors = await SubmitAsync(() => UserAccountAppService.ResetPasswordAsync(user.Id, PasswordForm));
+        Busy = false;
+
+        if (Errors.Count == 0)
+        {
+            PasswordUser = null;
+            await LoadAsync();
+            await Notify.Success(L["Users:PasswordReset", FullName(user)]);
+        }
+    }
+
+    /// <summary>
+    /// Client-side checks only; lengths, the password policy and unique e-mail are validated by the server.
+    /// </summary>
+    private sealed class UserForm : IValidatableObject
+    {
+        public bool IsNew { get; init; }
+
+        [Required(ErrorMessage = "User name is required.")]
+        public string UserName { get; set; } = string.Empty;
+
+        public string? Name { get; set; }
+
+        public string? Surname { get; set; }
+
+        [Required(ErrorMessage = "E-mail is required.")]
+        [EmailAddress(ErrorMessage = "E-mail is not a valid e-mail address.")]
+        public string Email { get; set; } = string.Empty;
+
+        public string Role { get; set; } = GroundStationRoles.Analyst;
+
+        public bool IsActive { get; set; } = true;
+
+        public string? Password { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (IsNew && string.IsNullOrWhiteSpace(Password))
+            {
+                yield return new ValidationResult("Initial password is required.", [nameof(Password)]);
+            }
+        }
+    }
+}

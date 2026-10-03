@@ -1,0 +1,54 @@
+@page "/test-sessions"
+@attribute [Authorize(GroundStationPermissions.TestSessions.Default)]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.TestSessions
+@inject ITestSessionAppService TestSessionAppService
+
+<div class="gs-toolbar">
+    <button type="button" class="gs-btn gs-btn-primary" disabled title="@L["ComingInStep", 7]">@L["TestSessions:NewSession"]</button>
+</div>
+
+<div class="gs-card gs-card-table">
+    <table class="gs-table">
+        <thead>
+            <tr>
+                <th>@L["TestSessions:Session"]</th>
+                <th>@L["TestSessions:Date"]</th>
+                <th>@L["TestSessions:Field"]</th>
+                <th>@L["TestSessions:Objectives"]</th>
+                <th>@L["TestSessions:Flights"]</th>
+                <th>@L["TestSessions:Status"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var session in Sessions)
+            {
+                <tr>
+                    <td><b>@session.Name</b></td>
+                    <td>@GsFormat.Date(Local(session.Date))</td>
+                    <td>@session.Field</td>
+                    <td>@(session.Objectives ?? "–")</td>
+                    <td>@session.FlightCount</td>
+                    <td><span class="gs-tag @StatusCss(session.Status)">@L[$"Enum:TestSessionStatus.{session.Status}"]</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private IReadOnlyList<TestSessionListItemDto> Sessions { get; set; } = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        SetPageHeader(L["Menu:TestSessions"], L["TestSessions:Subtitle"]);
+        Sessions = (await TestSessionAppService.GetListAsync()).Items;
+    }
+
+    private static string StatusCss(TestSessionStatus status) => status switch
+    {
+        TestSessionStatus.Planned => "info",
+        TestSessionStatus.Completed => "ok",
+        _ => "grey"
+    };
+}
