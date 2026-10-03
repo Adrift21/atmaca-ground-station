@@ -552,3 +552,144 @@ body.abp-account-layout {
 .abp-account-layout .lpx-login-name {
     color: #fff;
 }
+
+/* ---------- flight analysis (UC-20) ---------- */
+
+.gs-analysis-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 13px;
+}
+
+.gs-analysis-actions { margin-left: auto; display: flex; gap: 8px; }
+
+.gs-analysis {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.gs-analysis-main,
+.gs-analysis-side { display: grid; gap: 12px; min-width: 0; }
+
+@media (max-width: 1100px) {
+    .gs-analysis { grid-template-columns: 1fr; }
+}
+
+.gs-card-tight { padding: 10px 12px; }
+
+/* Own stacking context: Leaflet's panes must not cover the top bar or dialogs. */
+.gs-map { height: 360px; border-radius: 8px; background: #EEF2E6; isolation: isolate; }
+.gs-map.gs-map-offline { background: #F7F9FC; }
+
+.gs-map-notice {
+    max-width: 260px;
+    padding: 6px 10px;
+    border: 1px solid #F1DFA8;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.94);
+    color: #6F5200;
+    font-size: 12px;
+}
+
+.gs-map-home {
+    display: grid !important;
+    place-items: center;
+    border: 2px solid var(--gs-text);
+    border-radius: 50%;
+    background: #fff;
+    color: var(--gs-text);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.gs-map-touchdown {
+    display: grid !important;
+    place-items: center;
+    color: #D64545;
+    font-size: 18px;
+    font-weight: 700;
+    text-shadow: 0 0 2px #fff, 0 0 3px #fff;
+}
+
+.gs-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 8px;
+    color: #4A5368;
+    font-size: 12px;
+}
+
+.gs-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+    border-radius: 50%;
+    vertical-align: -1px;
+}
+
+.gs-legend-touchdown { color: #D64545; }
+
+.gs-charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+}
+
+@media (max-width: 700px) {
+    .gs-charts { grid-template-columns: 1fr; }
+}
+
+.gs-chart { min-width: 0; }
+
+.gs-chart-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px 2px;
+    font-size: 11.5px;
+}
+
+.gs-chart-title { color: #4A5368; font-weight: 600; }
+.gs-chart-value { color: var(--gs-muted); font-variant-numeric: tabular-nums; }
+.gs-chart .u-select { background: rgba(43, 95, 217, 0.12); }
+
+.gs-metrics { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.gs-metrics td { padding: 7px 6px; border-bottom: 1px solid var(--gs-border-light); vertical-align: top; }
+.gs-metrics tr:last-child td { border-bottom: none; }
+.gs-metrics td:last-child { text-align: right; white-space: nowrap; }
+
+.gs-event {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 4px;
+    border: 0;
+    border-bottom: 1px solid var(--gs-border-light);
+    border-radius: 6px;
+    background: none;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.gs-event:hover { background: #F7F9FC; }
+.gs-event.selected { background: #FDEDED; }
+.gs-event-time { flex: none; width: 52px; color: var(--gs-muted); font-variant-numeric: tabular-nums; }
+
+.gs-kv { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.gs-kv td { padding: 5px 4px; vertical-align: top; }
+.gs-kv td:first-child { width: 42%; color: var(--gs-muted); }
+
+.gs-weight-normal { font-weight: 400; }
+.gs-mb-s { margin-bottom: 8px; }
+.gs-row-end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.gs-pre { white-space: pre-wrap; font-size: 12.5px; }
+textarea.gs-input { min-height: 70px; resize: vertical; }

@@ -154,6 +154,7 @@ public class GroundStationBlazorModule : AbpModule
         ConfigureAuthentication(context);
         ConfigureUrls(configuration);
         ConfigureBundles(hostingEnvironment);
+        Configure<MapOptions>(configuration.GetSection(MapOptions.SectionName));
         ConfigureHealthChecks(context);
         ConfigureVirtualFileSystem(hostingEnvironment);
         ConfigureSwaggerServices(context.Services);

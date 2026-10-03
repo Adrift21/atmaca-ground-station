@@ -1,21 +1,206 @@
 @page "/flights/{Number:int}"
 @attribute [Authorize(GroundStationPermissions.Flights.Default)]
 @inherits GroundStationPageBase
+@implements IAsyncDisposable
+@using Atmaca.GroundStation.Flights
 
-<div class="gs-card">
-    <div class="gs-card-head">
-        <span class="gs-tag info">@L["Flights:Flight"] #@Number</span>
+@* Flight analysis (UC-20, mock-up "Flight analysis"): map, charts with a shared cursor, metrics, events, notes. *@
+
+@if (NotFound)
+{
+    <div class="gs-card">
+        <p>@L["FlightAnalysis:NotFound", Number]</p>
         <a href="/flights" class="gs-btn gs-btn-sm">@L["FlightAnalysis:BackToList"]</a>
     </div>
-    <p class="gs-muted">@L["FlightAnalysis:Placeholder"]</p>
-</div>
+}
+else if (Flight == null)
+{
+    <div class="gs-card gs-muted">@L["FlightAnalysis:Loading"]</div>
+}
+else
+{
+    <div class="gs-analysis-head">
+        <span class="gs-tag info">@L["Flights:Flight"] #@Flight.Number</span>
+        <span>@Summary</span>
+        <span class="gs-tag @ResultCss">@ResultText</span>
+        <div class="gs-analysis-actions">
+            <button type="button" class="gs-btn gs-btn-sm" disabled title="@L["ComingInStep", 9]">@L["FlightAnalysis:Compare"]</button>
+            <button type="button" class="gs-btn gs-btn-sm" disabled title="@L["ComingInStep", 9]">@L["FlightAnalysis:Export"]</button>
+            <a href="/flights" class="gs-btn gs-btn-sm">@L["FlightAnalysis:BackToList"]</a>
+        </div>
+    </div>
 
-@code {
-    [Parameter]
-    public int Number { get; set; }
-
-    protected override void OnParametersSet()
+    @if (IsAnalysing)
     {
-        SetPageHeader(L["FlightAnalysis:Title"], $"{L["Menu:Flights"]} › #{Number}");
+        <div class="gs-result warn gs-mb">
+            <div>@L["FlightAnalysis:Analysing"]</div>
+            <div class="gs-bar gs-bar-busy gs-mt"><div></div></div>
+        </div>
     }
+
+    <div class="gs-analysis">
+        <div class="gs-analysis-main">
+            <div class="gs-card gs-card-tight">
+                <div @ref="MapElement" class="gs-map"></div>
+                <div class="gs-legend">
+                    @foreach (var mode in ModesFlown)
+                    {
+                        <span><span class="gs-dot" style="background:@ModeColors[mode]"></span>@L[$"Enum:FlightMode.{mode}"]</span>
+                    }
+                    @if (Flight.ParameterSet != null)
+                    {
+                        <span>@L["FlightAnalysis:LegendFence", Number0(Flight.ParameterSet.FenceRadius), Number0(Flight.ParameterSet.ReleaseRadius)]</span>
+                    }
+                    <span>@L["FlightAnalysis:LegendHome"]</span>
+                    @if (Flight.TouchdownLatitude != null)
+                    {
+                        <span class="gs-legend-touchdown">@L["FlightAnalysis:LegendTouchdown"]</span>
+                    }
+                </div>
+                @if (ViewError != null)
+                {
+                    <div class="gs-result bad">@L["FlightAnalysis:ViewError", ViewError]</div>
+                }
+                @if (Flight.Telemetry == null)
+                {
+                    <div class="gs-hint gs-mt">@L["FlightAnalysis:NoTelemetry"]</div>
+                }
+                else if (Flight.Telemetry.Time.Length < Flight.Telemetry.SampleCount)
+                {
+                    <div class="gs-hint gs-mt">@L["FlightAnalysis:Downsampled", Flight.Telemetry.Time.Length, Flight.Telemetry.SampleCount]</div>
+                }
+            </div>
+
+            @if (Flight.Telemetry != null)
+            {
+                <div class="gs-card gs-card-tight">
+                    <div class="gs-card-head">
+                        <h3>@L["FlightAnalysis:Charts"]</h3>
+                        <span class="gs-hint">@L["FlightAnalysis:ChartsHint"]</span>
+                    </div>
+                    <div @ref="ChartsElement" class="gs-charts"></div>
+                </div>
+            }
+        </div>
+
+        <div class="gs-analysis-side">
+            @if (Range != null)
+            {
+                <div class="gs-card">
+                    <div class="gs-card-head">
+                        <h3>@L["FlightAnalysis:Range"]</h3>
+                        <button type="button" class="gs-btn gs-btn-sm" @onclick="ResetZoomAsync">@L["FlightAnalysis:ResetZoom"]</button>
+                    </div>
+                    <div class="gs-hint gs-mb-s">
+                        @L["FlightAnalysis:RangeSpan", GsFormat.FlightTime(Range.From), GsFormat.FlightTime(Range.To), Number1(Range.To - Range.From), Range.SampleCount]
+                    </div>
+                    <table class="gs-kv">
+                        <tr><td>@L["FlightAnalysis:RangeDistance"]</td><td>@GsFormat.Metres(Range.DistanceTravelled)</td></tr>
+                        <tr><td>@L["FlightAnalysis:RangeMaxDistance"]</td><td>@GsFormat.Metres(Range.MaxDistance)</td></tr>
+                        <tr><td>@L["FlightAnalysis:RangeAltitude"]</td><td>@Number1(Range.MinAltitude) / @Number1(Range.MeanAltitude) / @Number1(Range.MaxAltitude) m</td></tr>
+                        <tr><td>@L["FlightAnalysis:RangeSpeed"]</td><td>@Number1(Range.MeanGroundSpeed) / @Number1(Range.MaxGroundSpeed) m/s</td></tr>
+                        <tr><td>@L["FlightAnalysis:RangeVoltage"]</td><td>@Number2(Range.MinVoltage) V</td></tr>
+                        <tr><td>@L["FlightAnalysis:RangeCurrent"]</td><td>@Number1(Range.MeanCurrent) / @Number1(Range.MaxCurrent) A</td></tr>
+                        <tr><td>@L["FlightAnalysis:RangeCharge"]</td><td>@Number0(Range.ChargeUsed) mAh</td></tr>
+                    </table>
+                </div>
+            }
+
+            <div class="gs-card">
+                <h3>@L["FlightAnalysis:Metrics"]</h3>
+                @if (MetricRows.Count == 0)
+                {
+                    <div class="gs-muted">@L["FlightAnalysis:NoMetrics"]</div>
+                }
+                else
+                {
+                    <table class="gs-metrics">
+                        @foreach (var row in MetricRows)
+                        {
+                            <tr>
+                                <td>@row.Label</td>
+                                <td>
+                                    <b>@row.Value</b>
+                                    @if (row.Hint != null)
+                                    {
+                                        <div class="gs-hint">@row.Hint</div>
+                                    }
+                                </td>
+                                <td><span class="gs-tag @row.TagCss">@row.Tag</span></td>
+                            </tr>
+                        }
+                    </table>
+                }
+            </div>
+
+            <div class="gs-card">
+                <h3>@L["FlightAnalysis:Events"] <span class="gs-hint gs-weight-normal">· @L["FlightAnalysis:EventsHint"]</span></h3>
+                @if (Flight.Events.Count == 0)
+                {
+                    <div class="gs-muted">@L["FlightAnalysis:NoEvents"]</div>
+                }
+                @for (var i = 0; i < Flight.Events.Count; i++)
+                {
+                    var eventIndex = i;
+                    var flightEvent = Flight.Events[i];
+                    <button type="button" class="gs-event @(SelectedEvent == eventIndex ? "selected" : null)"
+                            aria-pressed="@(SelectedEvent == eventIndex ? "true" : "false")" @onclick="() => SelectEventAsync(eventIndex)">
+                        <span class="gs-event-time">@GsFormat.FlightTime(flightEvent.Time)</span>
+                        <span class="gs-tag @EventTone(flightEvent.Type)">@EventLabel(flightEvent)</span>
+                    </button>
+                }
+            </div>
+
+            <div class="gs-card">
+                <h3>@L["FlightAnalysis:Notes"]</h3>
+                @if (CanEdit)
+                {
+                    <FormErrors Errors="NoteErrors" />
+                    <div class="gs-field gs-mb-s">
+                        <textarea id="flight-notes" class="gs-input" rows="3" maxlength="@FlightConsts.MaxNotesLength" @bind="NotesText" @bind:after="() => NotesSaved = false"></textarea>
+                    </div>
+                    <div class="gs-field gs-mb-s">
+                        <label for="flight-tags">@L["FlightAnalysis:Tags"]</label>
+                        <input id="flight-tags" class="gs-input" maxlength="@FlightConsts.MaxTagsLength" placeholder="@L["FlightAnalysis:TagsHint"]" @bind="TagsText" @bind:after="() => NotesSaved = false" />
+                    </div>
+                    <div class="gs-row-end">
+                        @if (NotesSaved)
+                        {
+                            <span class="gs-hint">@L["FlightAnalysis:Saved"]</span>
+                        }
+                        <button type="button" class="gs-btn gs-btn-sm gs-btn-primary" @onclick="SaveNotesAsync">@L["Save"]</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="gs-pre">@(Flight.Notes ?? L["FlightAnalysis:NoNotes"])</div>
+                    @if (Flight.Tags != null)
+                    {
+                        <div class="gs-hint gs-mt">@L["FlightAnalysis:Tags"]: @Flight.Tags</div>
+                    }
+                }
+            </div>
+
+            <div class="gs-card">
+                <h3>@L["FlightAnalysis:Recording"]</h3>
+                <table class="gs-kv">
+                    <tr><td>@L["FlightAnalysis:Totals"]</td><td>@Totals</td></tr>
+                    <tr><td>@L["FlightAnalysis:Drone"]</td><td>@Flight.DroneName</td></tr>
+                    <tr><td>@L["FlightAnalysis:Session"]</td><td>@(Flight.TestSessionName ?? L["FlightAnalysis:None"])</td></tr>
+                    <tr><td>@L["FlightAnalysis:ParameterSet"]</td><td>@ParameterSetName</td></tr>
+                    <tr>
+                        <td>@L["FlightAnalysis:Log"]</td>
+                        <td>
+                            <a href="/flight-logs" class="gs-link">@L["FlightAnalysis:LogPosition", Flight.LogFileName, Flight.IndexInLog]</a>
+                            <div class="gs-hint">@L[$"Enum:FlightLogStatus.{Flight.LogStatus}"]</div>
+                            @if (!string.IsNullOrEmpty(Flight.LogStatusMessage))
+                            {
+                                <div class="gs-hint">@Flight.LogStatusMessage</div>
+                            }
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
 }

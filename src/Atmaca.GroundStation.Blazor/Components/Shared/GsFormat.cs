@@ -23,6 +23,13 @@ public static class GsFormat
 
     public static string Metres(double value) => value.ToString("0", Culture) + " m";
 
+    /// <summary>Seconds since the arming as "03:31.4" (event list, range of the analysis page).</summary>
+    public static string FlightTime(double seconds)
+    {
+        var minutes = (int)Math.Floor(seconds / 60);
+        return $"{minutes:00}:{(seconds - minutes * 60).ToString("00.0", Culture)}";
+    }
+
     /// <summary>"36 KB", "6.8 MB".</summary>
     public static string FileSize(long bytes) =>
         bytes < 1024 * 1024

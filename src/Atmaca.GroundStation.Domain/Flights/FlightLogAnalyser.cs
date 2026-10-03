@@ -35,6 +35,7 @@ public class FlightLogAnalyser : DomainService
 {
     private readonly IRepository<Flight, Guid> _flightRepository;
     private readonly IRepository<TelemetrySample> _sampleRepository;
+    private readonly ITelemetrySampleWriter _sampleWriter;
     private readonly IRepository<SafetyParameterSet, Guid> _parameterSetRepository;
     private readonly IRepository<Battery, Guid> _batteryRepository;
     private readonly IDataFilter _dataFilter;
@@ -42,12 +43,14 @@ public class FlightLogAnalyser : DomainService
     public FlightLogAnalyser(
         IRepository<Flight, Guid> flightRepository,
         IRepository<TelemetrySample> sampleRepository,
+        ITelemetrySampleWriter sampleWriter,
         IRepository<SafetyParameterSet, Guid> parameterSetRepository,
         IRepository<Battery, Guid> batteryRepository,
         IDataFilter dataFilter)
     {
         _flightRepository = flightRepository;
         _sampleRepository = sampleRepository;
+        _sampleWriter = sampleWriter;
         _parameterSetRepository = parameterSetRepository;
         _batteryRepository = batteryRepository;
         _dataFilter = dataFilter;
@@ -104,7 +107,7 @@ public class FlightLogAnalyser : DomainService
             }
 
             flight.SetSummary(summary.Duration, summary.MaxDistance, summary.MaxAltitude, summary.ConsumedMah);
-            await _sampleRepository.InsertManyAsync(ToTelemetry(flight.Id, samples, segment));
+            await _sampleWriter.InsertAsync(ToTelemetry(flight.Id, samples, segment).ToList());
 
             var track = FlightTrack.Of(samples, segment);
             var evaluation = FlightEvaluator.Evaluate(track, await GetEvaluationSettingsAsync(flight));

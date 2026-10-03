@@ -79,6 +79,25 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   (Python çıktılarıyla 1e-9), `FlightEvaluatorTests`. Kapsam ölçümü:
   `dotnet test test/Atmaca.GroundStation.Analysis.Tests --collect:"XPlat Code Coverage"` (analiz kütüphanesi ≈ %98 satır).
 
+## Uçuş analizi sayfası (UC-20)
+- `/flights/{n}`: harita (modlara göre renkli yol, H = home, ✕ = touchdown, çit R ve serbest bırakma R − m
+  çemberleri, olay noktaları), 6 grafik (irtifa, eve uzaklık, yer hızı, gerilim, akım, harcanan mAh), metrik paneli,
+  olay listesi, notlar/etiketler, kayıt bilgileri.
+- Ortak imleç: grafiklerde gezinmek haritadaki imleci taşır; bir olaya ya da haritada yola tıklamak imleci sabitler
+  (grafiklerde kırmızı kesikli çizgi). İmleç tamamen tarayıcıda çalışır, sunucuya gidip gelmez.
+- Aralık seçimi (20.2): grafikte sürükleyin → tüm grafikler yakınlaşır, yol haritada vurgulanır, istatistikler
+  sunucuda **tüm** örneklerden hesaplanır. Çift tık veya “Reset zoom” geri alır.
+- Karo sunucusuna ulaşılamazsa (20.0.E1) yol metrik ızgara üzerinde çizilir ve uyarı gösterilir. Karo sağlayıcısı
+  `GroundStation:Map` ayarından değiştirilir (`TileUrl`, `Attribution`, `MaxZoom`; örn. sahada kendi karo sunucunuz).
+- Log yeniden analiz ediliyorsa (20.0.E2) sayfa uyarı gösterir ve analiz bitince kendini yeniler.
+- Performans (NFR-P5): ekrana en fazla ~3000 nokta çizilir (mod değişimleri, olaylar, uç değerler hep korunur);
+  metrikler ve aralık istatistikleri tüm örnekleri kullanır. 50.000 örneklik bir log: yükleme + analiz ≈ 1,3 s,
+  sayfa < 1 s. Telemetri PostgreSQL'e `COPY` ile yazılır (`EfCoreTelemetrySampleWriter`), çünkü ABP'nin varlık başına
+  yayınladığı olay 50.000 örnekte dakikalar sürüyordu.
+- Kütüphaneler: Leaflet 1.9 (BSD-2-Clause) ve uPlot 1.6 (MIT), `abp install-libs` ile `wwwroot/libs` içine kopyalanır.
+  ApexCharts kullanılmadı: artık açık kaynak değil (gelir/bütçe sınırlı topluluk lisansı, ürüne gömmek için ücretli
+  OEM lisansı), bu da NFR-L6 ile çelişir.
+
 ## Hesaplar, roller, pilotlar
 - İki rol: **Administrator** (ABP'nin `admin` rolü, tüm izinler) ve **Analyst** (uçuşlar, analiz, oturumlar, dışa aktarma;
   parametre setleri salt okunur). İzinler `Domain.Shared/Permissions/GroundStationPermissions.cs` içinde.

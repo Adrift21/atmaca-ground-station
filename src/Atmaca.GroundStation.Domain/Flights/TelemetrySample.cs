@@ -1,4 +1,6 @@
 using System;
+using System.Linq.Expressions;
+using Atmaca.GroundStation.Analysis;
 using Volo.Abp.Domain.Entities;
 
 namespace Atmaca.GroundStation.Flights;
@@ -59,6 +61,29 @@ public class TelemetrySample : Entity
         Index = index;
         Time = time;
     }
+
+    /// <summary>
+    /// The sample in the format of the analysis library (metrics, statistics, display series). An expression, so a
+    /// query can project to it without tracking thousands of entities.
+    /// </summary>
+    public static Expression<Func<TelemetrySample, NormalizedSample>> ToNormalizedSample { get; } = s => new NormalizedSample
+    {
+        Time = s.Time,
+        Armed = s.Armed,
+        Latitude = s.Latitude,
+        Longitude = s.Longitude,
+        Altitude = s.Altitude,
+        GroundSpeed = s.GroundSpeed,
+        Voltage = s.Voltage,
+        Current = s.Current,
+        MahDrawn = s.MahDrawn,
+        FlightMode = s.FlightMode,
+        RthReason = s.RthReason,
+        Failsafe = s.Failsafe,
+        RcLinkOk = s.RcLinkOk,
+        SticksCentered = s.SticksCentered,
+        GpsSats = s.GpsSats
+    };
 
     public override object[] GetKeys()
     {

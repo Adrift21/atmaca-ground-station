@@ -18,3 +18,8 @@ public class EfCorePilotAppServiceTests : PilotAppServiceTests<GroundStationEnti
 public class EfCoreFlightLogAppServiceTests : Atmaca.GroundStation.Flights.FlightLogAppServiceTests<GroundStationEntityFrameworkCoreTestModule>
 {
 }
+
+[Collection(GroundStationTestConsts.CollectionDefinitionName)]
+public class EfCoreFlightAnalysisAppServiceTests : Atmaca.GroundStation.Flights.FlightAnalysisAppServiceTests<GroundStationEntityFrameworkCoreTestModule>
+{
+}

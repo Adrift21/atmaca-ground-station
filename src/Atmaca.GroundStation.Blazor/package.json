@@ -4,7 +4,9 @@
   "private": true,
   "dependencies": {
     "@abp/aspnetcore.mvc.ui.theme.leptonxlite": "~5.4.1",
-    "@abp/aspnetcore.components.server.leptonxlitetheme": "~5.4.1"
+    "@abp/aspnetcore.components.server.leptonxlitetheme": "~5.4.1",
+    "leaflet": "~1.9.4",
+    "uplot": "~1.6.32"
   },
   "resolutions": {
     "jquery": "3.7.1"
