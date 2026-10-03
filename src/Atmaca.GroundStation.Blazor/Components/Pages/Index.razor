@@ -74,20 +74,37 @@
                 </tbody>
             </table>
             <div class="gs-actions">
-                <button type="button" class="gs-btn gs-btn-primary" disabled title="@L["ComingInStep", 3]">@L["Flights:UploadLog"]</button>
+                @if (CanUpload)
+                {
+                    <button type="button" class="gs-btn gs-btn-primary" @onclick="() => UploadOpen = true">@L["Flights:UploadLog"]</button>
+                }
                 <a href="/test-sessions" class="gs-btn">@L["Dashboard:PlanSession"]</a>
             </div>
         </div>
     </div>
 }
 
+<UploadLogDialog Visible="UploadOpen" OnClosed="OnUploadClosedAsync" />
+
 @code {
     private DashboardDto? Model { get; set; }
+    private bool CanUpload { get; set; }
+    private bool UploadOpen { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         SetPageHeader(L["Menu:Dashboard"], L["Dashboard:Subtitle"]);
+        CanUpload = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.Flights.Upload);
         Model = await DashboardAppService.GetAsync();
+    }
+
+    private async Task OnUploadClosedAsync(bool stored)
+    {
+        UploadOpen = false;
+        if (stored)
+        {
+            Model = await DashboardAppService.GetAsync();
+        }
     }
 
     private void OpenFlight(int number)

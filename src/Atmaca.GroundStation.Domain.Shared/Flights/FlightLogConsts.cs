@@ -10,4 +10,9 @@ public static class FlightLogConsts
 
     public const int MaxFirmwareVersionLength = 32;
     public const int MaxStatusMessageLength = 1024;
+
+    public const int MaxNotesLength = FlightConsts.MaxNotesLength;
+
+    /// <summary>64 MB, a 10-minute log (NFR-P5, upload mock-up).</summary>
+    public const long MaxFileSize = 64L * 1024 * 1024;
 }

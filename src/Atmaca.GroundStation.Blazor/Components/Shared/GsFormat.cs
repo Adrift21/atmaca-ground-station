@@ -22,4 +22,10 @@ public static class GsFormat
             : $"{(int)value.TotalMinutes} min";
 
     public static string Metres(double value) => value.ToString("0", Culture) + " m";
+
+    /// <summary>"36 KB", "6.8 MB".</summary>
+    public static string FileSize(long bytes) =>
+        bytes < 1024 * 1024
+            ? Math.Max(1, (int)Math.Round(bytes / 1024.0)).ToString(Culture) + " KB"
+            : (bytes / 1024.0 / 1024.0).ToString("0.0", Culture) + " MB";
 }

@@ -51,6 +51,18 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   ve telemetrisi yoktur; telemetri adım 3'teki içe aktarıcıyla gelecek.
 - Tüm zamanlar veritabanında UTC; arayüz `Abp.Timing.TimeZone` ayarına göre gösterir (varsayılan Europe/Istanbul).
 
+## Uçuş logu yükleme ve analiz (UC-18, UC-19)
+- Flights sayfasında veya Dashboard'da “+ Upload log”; tüm yüklemeler “Uploaded logs” sayfasında (yeniden analiz,
+  orijinal dosyayı indirme, yanlış yüklemeyi silme).
+- **Normalize CSV** (`samples/*.csv` biçimi) bugün tam çalışır: örn. `samples/guest_fence.csv` yükleyin. Bu dosyalarda
+  firmware sürümü ve başlangıç saati olmadığı için durum “Analyzed with warnings” olur ve yükleme zamanı kullanılır.
+- **INAV blackbox logu** (`.TXT/.BBL/.BFL`) saklanır ama şimdilik “Failed” olur: `blackbox_decode` entegrasyonu ilk
+  tezgâh logu gelince (gerçek CSV kolon adları görülünce) yapılacak. Dosya saklandığı için sonra “Analyse again” yeterli.
+- Orijinal dosyalar değiştirilmeden BLOB deposunda durur (varsayılan `%LOCALAPPDATA%\AtmacaGroundStation\blobs`,
+  ayar: `GroundStation:BlobStorage:BasePath`); SHA-256 ile aynı dosyanın ikinci kez yüklenmesi engellenir ve her yeniden
+  analizden önce dosyanın değişmediği kontrol edilir. Başarısız analiz mevcut uçuşları değiştirmez (NFR-R8).
+- Analiz katmanı ayrı projede: `src/Atmaca.GroundStation.Analysis` (ABP'siz, saf fonksiyonlar) ve testleri.
+
 ## Hesaplar, roller, pilotlar
 - İki rol: **Administrator** (ABP'nin `admin` rolü, tüm izinler) ve **Analyst** (uçuşlar, analiz, oturumlar, dışa aktarma;
   parametre setleri salt okunur). İzinler `Domain.Shared/Permissions/GroundStationPermissions.cs` içinde.

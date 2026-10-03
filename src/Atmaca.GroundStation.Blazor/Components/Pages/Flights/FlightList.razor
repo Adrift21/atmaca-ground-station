@@ -5,8 +5,12 @@
 @inject IFlightAppService FlightAppService
 
 <div class="gs-toolbar">
+    <a href="/flight-logs" class="gs-btn gs-mr-auto">@L["Flights:Logs"]</a>
     <button type="button" class="gs-btn" disabled title="@L["ComingInStep", 9]">@L["Flights:Compare", Selected.Count]</button>
-    <button type="button" class="gs-btn gs-btn-primary" disabled title="@L["ComingInStep", 3]">@L["Flights:UploadLog"]</button>
+    @if (CanUpload)
+    {
+        <button type="button" class="gs-btn gs-btn-primary" @onclick="() => UploadOpen = true">@L["Flights:UploadLog"]</button>
+    }
 </div>
 
 <div class="gs-card gs-filter-bar gs-mb">
@@ -110,8 +114,13 @@
     </div>
 </div>
 
+<UploadLogDialog Visible="UploadOpen" OnClosed="OnUploadClosedAsync" />
+
 @code {
     private const int PageSize = 20;
+
+    private bool CanUpload { get; set; }
+    private bool UploadOpen { get; set; }
 
     private FlightFilterOptionsDto Options { get; set; } = new();
     private IReadOnlyList<FlightListItemDto> Flights { get; set; } = [];
@@ -128,6 +137,7 @@
     protected override async Task OnInitializedAsync()
     {
         SetPageHeader(L["Menu:Flights"], L["Flights:Subtitle"]);
+        CanUpload = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.Flights.Upload);
         Options = await FlightAppService.GetFilterOptionsAsync();
         await LoadAsync();
     }
@@ -160,6 +170,15 @@
 
         Flights = result.Items;
         TotalCount = (int)result.TotalCount;
+    }
+
+    private async Task OnUploadClosedAsync(bool stored)
+    {
+        UploadOpen = false;
+        if (stored)
+        {
+            await ReloadAsync();
+        }
     }
 
     private void ToggleSelection(Guid flightId)

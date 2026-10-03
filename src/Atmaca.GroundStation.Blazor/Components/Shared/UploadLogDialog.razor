@@ -1,0 +1,291 @@
+@inherits GroundStationPageBase
+@implements IDisposable
+@using System.Diagnostics
+@using System.Threading
+@using Atmaca.GroundStation.Flights
+@using Volo.Abp.Content
+@inject IFlightLogAppService FlightLogAppService
+
+@* Upload flight log (UC-18, mock-up "Upload log dialog"): store, decode and analyse, then show the result. *@
+<GsModal Visible="@Visible" Title="@L["Upload:Title"]">
+    @if (Options == null)
+    {
+        <p class="gs-muted">…</p>
+    }
+    else if (Stage == UploadStage.Form)
+    {
+        <FormErrors Errors="Errors" />
+        <label class="gs-drop">
+            <InputFile class="gs-drop-input" OnChange="OnFileSelected" accept="@string.Join(",", Options.Extensions)" />
+            @if (File == null)
+            {
+                <b>@L["Upload:ChooseFile"]</b>
+            }
+            else
+            {
+                <span><b>@File.Name</b> · @GsFormat.FileSize(File.Size)</span>
+            }
+            <span class="gs-muted">@L["Upload:FileHint", string.Join(" ", Options.Extensions), FlightLogConsts.MaxFileSize / (1024 * 1024)]</span>
+        </label>
+
+        <div class="gs-form-grid gs-mt">
+            @if (Options.Drones.Count > 1)
+            {
+                <div class="gs-field gs-span-2">
+                    <label for="upload-drone">@L["Upload:Drone"]</label>
+                    <select id="upload-drone" class="gs-input" @bind="Form.DroneId">
+                        @foreach (var drone in Options.Drones)
+                        {
+                            <option value="@drone.Id">@drone.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="gs-field">
+                <label for="upload-pilot">@L["Upload:Pilot"]</label>
+                <select id="upload-pilot" class="gs-input" @bind="Form.PilotId" @bind:after="OnPilotChanged">
+                    <option value="">–</option>
+                    @foreach (var pilot in Options.Pilots)
+                    {
+                        <option value="@pilot.Id">@pilot.Name (@L[$"Enum:PilotType.{pilot.Type}"].Value.ToLowerInvariant())</option>
+                    }
+                </select>
+            </div>
+            <div class="gs-field">
+                <label for="upload-battery">@L["Upload:Battery"]</label>
+                <select id="upload-battery" class="gs-input" @bind="Form.BatteryId">
+                    <option value="">–</option>
+                    @foreach (var battery in Options.Batteries)
+                    {
+                        <option value="@battery.Id">@battery.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="gs-field gs-span-2">
+                <label for="upload-session">@L["Upload:TestSession"]</label>
+                <select id="upload-session" class="gs-input" @bind="Form.TestSessionId">
+                    <option value="">–</option>
+                    @foreach (var session in Options.TestSessions)
+                    {
+                        <option value="@session.Id">@session.Name · @GsFormat.Date(Local(session.Date))</option>
+                    }
+                </select>
+            </div>
+            <div class="gs-field gs-span-2">
+                <label for="upload-set">@L["Upload:ParameterSet"]</label>
+                <select id="upload-set" class="gs-input" @bind="Form.SafetyParameterSetId">
+                    <option value="">–</option>
+                    @foreach (var set in Options.ParameterSets)
+                    {
+                        <option value="@set.Id">@set.Name v@(set.Version)</option>
+                    }
+                </select>
+                <span class="gs-hint">@L["Upload:ParameterSetHint"]</span>
+            </div>
+            <div class="gs-field gs-span-2">
+                <label for="upload-notes">@L["Upload:Notes"]</label>
+                <input id="upload-notes" class="gs-input" maxlength="@FlightLogConsts.MaxNotesLength" @bind="Form.Notes" />
+            </div>
+        </div>
+
+        <div class="gs-modal-actions">
+            <button type="button" class="gs-btn" @onclick="CloseAsync">@L["Cancel"]</button>
+            <button type="button" class="gs-btn gs-btn-primary" disabled="@(File == null)" @onclick="UploadAsync">@L["Upload:Submit"]</button>
+        </div>
+    }
+    else
+    {
+        <div class="gs-drop gs-drop-static">
+            <span><b>@File?.Name</b> · @GsFormat.FileSize(File?.Size ?? 0)</span>
+        </div>
+
+        @if (Stage is UploadStage.Uploading or UploadStage.Analysing)
+        {
+            <div class="gs-progress-label">
+                <span>@(Stage == UploadStage.Uploading ? L["Upload:Uploading"] : L["Upload:Analysing"])</span>
+                <span class="gs-muted">@((int)_stopwatch.Elapsed.TotalSeconds) s</span>
+            </div>
+            <div class="gs-bar gs-bar-busy"><div></div></div>
+        }
+        else if (Result != null)
+        {
+            @if (Result.Status == FlightLogStatus.Failed)
+            {
+                <div class="gs-result bad" role="alert">
+                    <b>✖ @L["Upload:Failed"]</b> @Result.StatusMessage
+                    <div class="gs-hint">@L["Upload:FailedHint"]</div>
+                </div>
+            }
+            else
+            {
+                <div class="gs-result ok">
+                    ✔ @(Result.Flights.Count == 0 ? L["Upload:NoFlights"] : L["Upload:FlightsDetected", Result.Flights.Count])
+                    @foreach (var flight in Result.Flights)
+                    {
+                        <div>#@flight.Number · @GsFormat.Duration(flight.Duration) · @L["Upload:MaxDistance", GsFormat.Metres(flight.MaxDistance)]</div>
+                    }
+                </div>
+                @if (Result.Status == FlightLogStatus.AnalyzedWithWarnings)
+                {
+                    <div class="gs-result warn">@Result.StatusMessage</div>
+                }
+            }
+        }
+
+        <div class="gs-modal-actions">
+            <button type="button" class="gs-btn" disabled="@Busy" @onclick="CloseAsync">@L["Upload:Close"]</button>
+            @if (Result?.Flights.Count > 0)
+            {
+                <button type="button" class="gs-btn gs-btn-primary" @onclick="() => ViewFlight(Result.Flights[0].Number)">@L["Upload:ViewFlight", Result.Flights[0].Number]</button>
+            }
+        </div>
+    }
+</GsModal>
+
+@code {
+    private enum UploadStage { Form, Uploading, Analysing, Done }
+
+    [Parameter] public bool Visible { get; set; }
+
+    /// <summary>Raised when the dialog closes; true if a log was stored.</summary>
+    [Parameter] public EventCallback<bool> OnClosed { get; set; }
+
+    private FlightLogUploadOptionsDto? Options { get; set; }
+    private UploadFlightLogDto Form { get; set; } = NewForm();
+    private IBrowserFile? File { get; set; }
+    private UploadStage Stage { get; set; }
+    private FlightLogDto? Result { get; set; }
+    private IReadOnlyList<string> Errors { get; set; } = [];
+    private bool Busy => Stage is UploadStage.Uploading or UploadStage.Analysing;
+    private bool _stored;
+
+    private readonly Stopwatch _stopwatch = new();
+    private CancellationTokenSource? _ticker;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && Options == null)
+        {
+            Options = await FlightLogAppService.GetUploadOptionsAsync();
+            Reset();
+        }
+    }
+
+    private static UploadFlightLogDto NewForm() => new() { File = null! };
+
+    private void Reset()
+    {
+        Form = NewForm();
+        Form.DroneId = Options?.Drones.Count == 1 ? Options.Drones[0].Id : Options?.Drones.FirstOrDefault()?.Id;
+        File = null;
+        Result = null;
+        Errors = [];
+        Stage = UploadStage.Form;
+        _stored = false;
+    }
+
+    private void OnFileSelected(InputFileChangeEventArgs e)
+    {
+        Errors = [];
+        File = e.File;
+        if (File.Size > FlightLogConsts.MaxFileSize)
+        {
+            Errors = [L["Upload:TooLarge", File.Name, FlightLogConsts.MaxFileSize / (1024 * 1024)]];
+            File = null;
+        }
+    }
+
+    /// <summary>The set of the pilot is the usual one on the drone; it can still be changed.</summary>
+    private void OnPilotChanged()
+    {
+        var pilot = Options?.Pilots.FirstOrDefault(p => p.Id == Form.PilotId);
+        Form.SafetyParameterSetId = pilot?.SafetyParameterSetId;
+    }
+
+    private async Task UploadAsync()
+    {
+        var file = File!;
+        Errors = [];
+        Stage = UploadStage.Uploading;
+        StartTicker();
+
+        FlightLogDto? uploaded = null;
+        Errors = await SubmitAsync(async () =>
+        {
+            await using var stream = file.OpenReadStream(FlightLogConsts.MaxFileSize);
+            Form.File = new RemoteStreamContent(stream, file.Name, file.ContentType);
+            uploaded = await FlightLogAppService.UploadAsync(Form);
+        });
+
+        if (uploaded == null)
+        {
+            StopTicker();
+            Stage = UploadStage.Form;
+            return;
+        }
+
+        _stored = true;
+        Stage = UploadStage.Analysing;
+        StateHasChanged();
+
+        var analysisErrors = await SubmitAsync(async () => Result = await FlightLogAppService.AnalyseAsync(uploaded.Id));
+        Result ??= uploaded;
+        if (analysisErrors.Count > 0)
+        {
+            Result.Status = FlightLogStatus.Failed;
+            Result.StatusMessage = string.Join(" ", analysisErrors);
+        }
+
+        StopTicker();
+        Stage = UploadStage.Done;
+    }
+
+    private void ViewFlight(int number)
+    {
+        NavigationManager.NavigateTo($"/flights/{number}");
+    }
+
+    private async Task CloseAsync()
+    {
+        var stored = _stored;
+        Options = null;
+        Reset();
+        await OnClosed.InvokeAsync(stored);
+    }
+
+    private void StartTicker()
+    {
+        StopTicker();
+        _stopwatch.Restart();
+        _ticker = new CancellationTokenSource();
+        _ = TickAsync(_ticker.Token);
+    }
+
+    private void StopTicker()
+    {
+        _stopwatch.Stop();
+        _ticker?.Cancel();
+        _ticker?.Dispose();
+        _ticker = null;
+    }
+
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        StopTicker();
+    }
+}

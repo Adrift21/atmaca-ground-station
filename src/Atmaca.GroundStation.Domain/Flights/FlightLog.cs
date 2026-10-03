@@ -9,6 +9,8 @@ namespace Atmaca.GroundStation.Flights;
 /// <summary>
 /// An uploaded blackbox file (aggregate root). Keeps the original file reference, its checksum and the
 /// processing status; contains one flight per arming period. The uploader is <c>CreatorId</c>.
+/// The metadata entered at upload (drone, pilot, battery, session, set, notes; UC-18) is kept here and copied to
+/// every flight found in the log, also when the log is analysed again later; the flights can then be edited one by one.
 /// </summary>
 public class FlightLog : AuditedAggregateRoot<Guid>
 {
@@ -35,6 +37,18 @@ public class FlightLog : AuditedAggregateRoot<Guid>
 
     public double? FramesLostPercent { get; private set; }
 
+    public Guid DroneId { get; private set; }
+
+    public Guid? PilotId { get; private set; }
+
+    public Guid? BatteryId { get; private set; }
+
+    public Guid? TestSessionId { get; private set; }
+
+    public Guid? SafetyParameterSetId { get; private set; }
+
+    public string? Notes { get; private set; }
+
     public ICollection<Flight> Flights { get; private set; }
 
     protected FlightLog()
@@ -45,9 +59,11 @@ public class FlightLog : AuditedAggregateRoot<Guid>
         Flights = new List<Flight>();
     }
 
-    public FlightLog(Guid id, string fileName, string checksum, long fileSize, string blobName, DateTime uploadedAt)
+    public FlightLog(Guid id, string fileName, string checksum, long fileSize, string blobName, DateTime uploadedAt,
+        Guid droneId)
         : base(id)
     {
+        DroneId = droneId;
         FileName = Check.NotNullOrWhiteSpace(fileName, nameof(fileName), FlightLogConsts.MaxFileNameLength);
         Checksum = Check.NotNullOrWhiteSpace(checksum, nameof(checksum),
             FlightLogConsts.ChecksumLength, FlightLogConsts.ChecksumLength);
@@ -56,6 +72,18 @@ public class FlightLog : AuditedAggregateRoot<Guid>
         UploadedAt = uploadedAt;
         Status = FlightLogStatus.Uploaded;
         Flights = new List<Flight>();
+    }
+
+    /// <summary>Metadata of the upload form, applied to flights created by the next analysis.</summary>
+    public FlightLog SetUploadInfo(Guid? pilotId, Guid? batteryId, Guid? testSessionId, Guid? safetyParameterSetId,
+        string? notes)
+    {
+        PilotId = pilotId;
+        BatteryId = batteryId;
+        TestSessionId = testSessionId;
+        SafetyParameterSetId = safetyParameterSetId;
+        Notes = Check.Length(notes, nameof(notes), FlightLogConsts.MaxNotesLength);
+        return this;
     }
 
     /* State machine of RAD Figure 11 */
@@ -113,7 +141,12 @@ public class FlightLog : AuditedAggregateRoot<Guid>
             throw new ArgumentException($"Flight {indexInLog} already exists in log {FileName}.", nameof(indexInLog));
         }
 
-        var flight = new Flight(flightId, Id, number, indexInLog, droneId, startTime, homePoint);
+        var flight = new Flight(flightId, Id, number, indexInLog, droneId, startTime, homePoint)
+            .LinkPilot(PilotId)
+            .LinkBattery(BatteryId)
+            .LinkTestSession(TestSessionId)
+            .UseParameterSet(SafetyParameterSetId)
+            .SetNotes(Notes);
         Flights.Add(flight);
         return flight;
     }

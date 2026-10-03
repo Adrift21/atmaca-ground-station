@@ -123,8 +123,16 @@ public static class GroundStationDbContextModelCreatingExtensions
             b.Property(x => x.BlobName).IsRequired().HasMaxLength(FlightLogConsts.MaxBlobNameLength);
             b.Property(x => x.StatusMessage).HasMaxLength(FlightLogConsts.MaxStatusMessageLength);
             b.Property(x => x.FirmwareVersion).HasMaxLength(FlightLogConsts.MaxFirmwareVersionLength);
+            b.Property(x => x.Notes).HasMaxLength(FlightLogConsts.MaxNotesLength);
             b.HasIndex(x => x.Checksum).IsUnique();
             b.HasMany(x => x.Flights).WithOne().HasForeignKey(x => x.FlightLogId).IsRequired().OnDelete(DeleteBehavior.Cascade);
+
+            // Upload metadata (copied to the flights), references to other aggregates by id.
+            b.HasOne<Drone>().WithMany().HasForeignKey(x => x.DroneId).IsRequired().OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Pilot>().WithMany().HasForeignKey(x => x.PilotId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Battery>().WithMany().HasForeignKey(x => x.BatteryId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<TestSession>().WithMany().HasForeignKey(x => x.TestSessionId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<SafetyParameterSet>().WithMany().HasForeignKey(x => x.SafetyParameterSetId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Flight>(b =>

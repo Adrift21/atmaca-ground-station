@@ -434,6 +434,88 @@ body.abp-application-layout {
 .gs-actions-cell { text-align: right; }
 .gs-actions-cell .gs-btn + .gs-btn { margin-left: 6px; }
 
+/* ---------- upload ---------- */
+
+.gs-drop {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 16px;
+    border: 2px dashed #B9C4D9;
+    border-radius: 10px;
+    background: #F8FAFE;
+    color: #4A5368;
+    font-size: 13px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.gs-drop:hover { border-color: var(--gs-primary); }
+.gs-drop-static { cursor: default; margin-bottom: 14px; }
+.gs-drop-static:hover { border-color: #B9C4D9; }
+
+/* The file input covers the whole drop zone, so a click or a dropped file both work. */
+.gs-drop-input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.gs-mt { margin-top: 14px; }
+
+.gs-progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    margin-bottom: 6px;
+}
+
+.gs-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: #E6EAF2;
+    overflow: hidden;
+}
+
+.gs-bar-busy > div {
+    width: 35%;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--gs-primary);
+    animation: gs-busy 1.2s ease-in-out infinite;
+}
+
+@keyframes gs-busy {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(300%); }
+}
+
+.gs-result {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    border: 1px solid;
+}
+
+.gs-result.ok { background: #F6FBF8; border-color: #CDEBDC; }
+.gs-result.warn { background: #FFFBEF; border-color: #F1DFA8; color: #6F5200; }
+.gs-result.bad { background: #FFF7F7; border-color: #F3C2C2; color: #8E2424; }
+
+.gs-link { color: var(--gs-primary) !important; font-weight: 600; }
+/* Two lines; the full text is in the title. */
+.gs-note {
+    max-width: 280px;
+    font-size: 12px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 /* ---------- LeptonX Lite MVC pages ("My account"): colours compiled into the theme, replaced here ---------- */
 
 .lpx-sidebar,

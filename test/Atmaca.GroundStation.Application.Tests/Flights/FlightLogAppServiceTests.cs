@@ -1,0 +1,227 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Atmaca.GroundStation.Pilots;
+using Atmaca.GroundStation.TestSessions;
+using Shouldly;
+using Volo.Abp;
+using Volo.Abp.BlobStoring;
+using Volo.Abp.Content;
+using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Modularity;
+using Xunit;
+
+namespace Atmaca.GroundStation.Flights;
+
+/// <summary>UC-18/UC-19 with the synthetic flights of samples/ (normalized CSV import).</summary>
+public abstract class FlightLogAppServiceTests<TStartupModule> : GroundStationApplicationTestBase<TStartupModule>
+    where TStartupModule : IAbpModule
+{
+    private readonly IFlightLogAppService _flightLogAppService;
+    private readonly IFlightAppService _flightAppService;
+    private readonly IRepository<TelemetrySample> _sampleRepository;
+    private readonly IRepository<FlightLog, Guid> _flightLogRepository;
+
+    protected FlightLogAppServiceTests()
+    {
+        _flightLogAppService = GetRequiredService<IFlightLogAppService>();
+        _flightAppService = GetRequiredService<IFlightAppService>();
+        _sampleRepository = GetRequiredService<IRepository<TelemetrySample>>();
+        _flightLogRepository = GetRequiredService<IRepository<FlightLog, Guid>>();
+    }
+
+    private static string SamplePath(string fileName) => Path.Combine(AppContext.BaseDirectory, "samples", fileName);
+
+    private Task<FlightLogDto> UploadAsync(byte[] content, string fileName, Action<UploadFlightLogDto>? metadata = null)
+    {
+        var input = new UploadFlightLogDto { File = new RemoteStreamContent(new MemoryStream(content), fileName) };
+        metadata?.Invoke(input);
+        return _flightLogAppService.UploadAsync(input);
+    }
+
+    private Task<FlightLogDto> UploadSampleAsync(string name, Action<UploadFlightLogDto>? metadata = null) =>
+        UploadAsync(File.ReadAllBytes(SamplePath(name + ".csv")), name + ".csv", metadata);
+
+    private Task<int> CountSamplesAsync(Guid flightId) =>
+        WithUnitOfWorkAsync(() => _sampleRepository.CountAsync(s => s.FlightId == flightId));
+
+    [Fact]
+    public async Task Synthetic_Flight_Is_Stored_Analysed_And_Linked_To_The_Upload_Metadata()
+    {
+        var options = await _flightLogAppService.GetUploadOptionsAsync();
+        var elif = options.Pilots.Single(p => p.Name == "elif");
+        var b1 = options.Batteries.Single(b => b.Name.StartsWith("B1"));
+        var session = options.TestSessions.Single(s => s.Name == "Guest flights");
+        options.Extensions.ShouldBe([".csv", ".txt", ".bbl", ".bfl"], ignoreOrder: true);
+        options.Pilots.ShouldNotContain(p => p.Name == "Pilot #5"); // erased pilots do not fly any more
+
+        var uploaded = await UploadSampleAsync("guest_fence", input =>
+        {
+            input.PilotId = elif.Id;
+            input.BatteryId = b1.Id;
+            input.TestSessionId = session.Id;
+            input.SafetyParameterSetId = elif.SafetyParameterSetId;
+            input.Notes = "SCN-01 replay";
+        });
+
+        uploaded.Status.ShouldBe(FlightLogStatus.Uploaded);
+        uploaded.HasOriginal.ShouldBeTrue();
+        uploaded.Checksum.Length.ShouldBe(64);
+        uploaded.FileSize.ShouldBe(new FileInfo(SamplePath("guest_fence.csv")).Length);
+
+        var analysed = await _flightLogAppService.AnalyseAsync(uploaded.Id);
+
+        // A normalized CSV has no firmware version and no start time (Figure 11: unknown firmware → warnings).
+        analysed.Status.ShouldBe(FlightLogStatus.AnalyzedWithWarnings);
+        analysed.StatusMessage!.ShouldContain("firmware version is unknown");
+        var flight = analysed.Flights.ShouldHaveSingleItem();
+        flight.Number.ShouldBe(24);
+        flight.MaxDistance.ShouldBe(60.7, tolerance: 0.15);
+        (await CountSamplesAsync(flight.Id)).ShouldBe(File.ReadAllLines(SamplePath("guest_fence.csv")).Length - 1);
+
+        var listed = (await _flightAppService.GetListAsync(new GetFlightListInput { PilotId = elif.Id })).Items
+            .Single(f => f.Number == 24);
+        listed.BatteryLabel.ShouldBe("B1");
+        listed.TestSessionName.ShouldBe("Guest flights");
+        listed.ParameterSetName.ShouldBe("Guest – Park");
+        listed.OverallResult.ShouldBe(FlightResult.NotEvaluated);
+    }
+
+    [Fact]
+    public async Task The_Same_File_Is_Accepted_Only_Once()
+    {
+        var first = await UploadSampleAsync("hover_after_tuning");
+        await _flightLogAppService.AnalyseAsync(first.Id);
+
+        var exception = await Should.ThrowAsync<BusinessException>(() => UploadSampleAsync("hover_after_tuning"));
+
+        exception.Code.ShouldBe(GroundStationDomainErrorCodes.FlightLogDuplicate);
+        exception.Data["Flights"].ShouldBe("#24");
+    }
+
+    [Fact]
+    public async Task Unsupported_And_Empty_Files_Are_Rejected()
+    {
+        (await Should.ThrowAsync<BusinessException>(() => UploadAsync([1, 2, 3], "report.pdf")))
+            .Code.ShouldBe(GroundStationDomainErrorCodes.FlightLogUnsupportedFileType);
+        (await Should.ThrowAsync<BusinessException>(() => UploadAsync([], "LOG00011.TXT")))
+            .Code.ShouldBe(GroundStationDomainErrorCodes.FlightLogEmpty);
+    }
+
+    [Fact]
+    public async Task Inav_Log_Is_Kept_Unchanged_Until_The_Decoder_Is_Connected()
+    {
+        var content = Encoding.ASCII.GetBytes("H Product:Blackbox flight data recorder by Nicholas Sherlock\n");
+        var uploaded = await UploadAsync(content, "LOG00011.TXT");
+
+        var analysed = await _flightLogAppService.AnalyseAsync(uploaded.Id);
+
+        analysed.Status.ShouldBe(FlightLogStatus.Failed);
+        analysed.StatusMessage!.ShouldContain("blackbox_decode");
+        analysed.Flights.ShouldBeEmpty();
+
+        var original = await _flightLogAppService.GetOriginalFileAsync(uploaded.Id);
+        original.FileName.ShouldBe("LOG00011.TXT");
+        await using var stream = original.GetStream();
+        using var copy = new MemoryStream();
+        await stream.CopyToAsync(copy);
+        copy.ToArray().ShouldBe(content);
+    }
+
+    [Fact]
+    public async Task Reanalysis_Keeps_The_Flight_And_Replaces_Its_Telemetry()
+    {
+        var uploaded = await UploadSampleAsync("failsafe_rth");
+        var first = (await _flightLogAppService.AnalyseAsync(uploaded.Id)).Flights.Single();
+
+        var second = await _flightLogAppService.AnalyseAsync(uploaded.Id);
+
+        var again = second.Flights.ShouldHaveSingleItem();
+        again.Id.ShouldBe(first.Id);
+        again.Number.ShouldBe(first.Number);
+        (await CountSamplesAsync(again.Id)).ShouldBe(File.ReadAllLines(SamplePath("failsafe_rth.csv")).Length - 1);
+    }
+
+    [Fact]
+    public async Task Changed_File_Fails_The_Reanalysis_And_Leaves_The_Flights_Unchanged()
+    {
+        var uploaded = await UploadSampleAsync("battery_rth");
+        var flight = (await _flightLogAppService.AnalyseAsync(uploaded.Id)).Flights.Single();
+        var samples = await CountSamplesAsync(flight.Id);
+
+        var blobName = await WithUnitOfWorkAsync(async () => (await _flightLogRepository.GetAsync(uploaded.Id)).BlobName);
+        await GetRequiredService<IBlobContainer<FlightLogContainer>>()
+            .SaveAsync(blobName, Encoding.ASCII.GetBytes("tampered"), overrideExisting: true);
+
+        var analysed = await _flightLogAppService.AnalyseAsync(uploaded.Id);
+
+        analysed.Status.ShouldBe(FlightLogStatus.Failed);
+        analysed.StatusMessage!.ShouldContain("checksum");
+        analysed.Flights.Single().Number.ShouldBe(flight.Number);
+        (await CountSamplesAsync(flight.Id)).ShouldBe(samples);
+    }
+
+    [Fact]
+    public async Task Each_Arming_Becomes_A_Flight()
+    {
+        // Two synthetic flights in one log, the second one 600 s later (a battery change on the field).
+        var hover = File.ReadAllLines(SamplePath("hover_before_tuning.csv"));
+        var fence = File.ReadAllLines(SamplePath("guest_fence.csv"));
+        var shifted = fence.Skip(1).Select(line =>
+        {
+            var fields = line.Split(',');
+            fields[0] = (double.Parse(fields[0], CultureInfo.InvariantCulture) + 600).ToString(CultureInfo.InvariantCulture);
+            return string.Join(',', fields);
+        });
+        var content = Encoding.UTF8.GetBytes(string.Join('\n', hover.Concat(shifted)) + "\n");
+
+        var analysed = await _flightLogAppService.AnalyseAsync((await UploadAsync(content, "two-flights.csv")).Id);
+
+        analysed.Flights.Select(f => (f.IndexInLog, f.Number)).ShouldBe([(1, 24), (2, 25)]);
+        analysed.Flights[1].MaxDistance.ShouldBe(60.7, tolerance: 0.15);
+    }
+
+    [Fact]
+    public async Task Unreadable_Csv_Fails_With_The_Line_Number()
+    {
+        var lines = File.ReadAllLines(SamplePath("guest_fence.csv")).Take(4).ToArray();
+        lines[2] = lines[2].Replace("41.17", "41,17x");
+        var uploaded = await UploadAsync(Encoding.UTF8.GetBytes(string.Join('\n', lines)), "broken.csv");
+
+        var analysed = await _flightLogAppService.AnalyseAsync(uploaded.Id);
+
+        analysed.Status.ShouldBe(FlightLogStatus.Failed);
+        analysed.StatusMessage!.ShouldContain("Line 3");
+    }
+
+    [Fact]
+    public async Task Demo_Log_Without_Original_Cannot_Be_Analysed_And_Keeps_Its_Status()
+    {
+        var demo = (await _flightLogAppService.GetListAsync(new()))
+            .Items.Single(l => l.FileName == "LOG00010.TXT");
+        demo.HasOriginal.ShouldBeFalse();
+
+        (await Should.ThrowAsync<BusinessException>(() => _flightLogAppService.AnalyseAsync(demo.Id)))
+            .Code.ShouldBe(GroundStationDomainErrorCodes.FlightLogOriginalMissing);
+        (await _flightLogAppService.GetAsync(demo.Id)).Status.ShouldBe(FlightLogStatus.Analyzed);
+    }
+
+    [Fact]
+    public async Task Deleting_A_Wrong_Upload_Removes_Its_Flights_And_File()
+    {
+        var uploaded = await UploadSampleAsync("hover_after_tuning");
+        var flight = (await _flightLogAppService.AnalyseAsync(uploaded.Id)).Flights.Single();
+
+        await _flightLogAppService.DeleteAsync(uploaded.Id);
+
+        (await _flightLogAppService.GetListAsync(new())).Items.ShouldNotContain(l => l.Id == uploaded.Id);
+        (await _flightAppService.GetListAsync(new GetFlightListInput())).Items.ShouldNotContain(f => f.Id == flight.Id);
+        (await CountSamplesAsync(flight.Id)).ShouldBe(0);
+
+        // The same file can be uploaded again afterwards.
+        (await UploadSampleAsync("hover_after_tuning")).Status.ShouldBe(FlightLogStatus.Uploaded);
+    }
+}

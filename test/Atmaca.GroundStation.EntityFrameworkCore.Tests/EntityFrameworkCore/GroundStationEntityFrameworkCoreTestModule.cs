@@ -1,9 +1,14 @@
-﻿using Microsoft.Data.Sqlite;
+﻿using System;
+using System.IO;
+using Atmaca.GroundStation.Flights;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Volo.Abp;
+using Volo.Abp.BlobStoring;
+using Volo.Abp.BlobStoring.FileSystem;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore.Sqlite;
 using Volo.Abp.FeatureManagement;
@@ -21,6 +26,7 @@ namespace Atmaca.GroundStation.EntityFrameworkCore;
 public class GroundStationEntityFrameworkCoreTestModule : AbpModule
 {
     private SqliteConnection? _sqliteConnection;
+    private readonly string _blobPath = Path.Combine(Path.GetTempPath(), "atmaca-tests", Guid.NewGuid().ToString("N"));
 
     public override void PreConfigureServices(ServiceConfigurationContext context)
     {
@@ -43,6 +49,13 @@ public class GroundStationEntityFrameworkCoreTestModule : AbpModule
 
         ConfigureInMemorySqlite(context.Services);
 
+        // Original log files of the tests go to a temporary folder (one per test application).
+        Configure<AbpBlobStoringOptions>(options =>
+        {
+            options.Containers.Configure<FlightLogContainer>(container =>
+                container.UseFileSystem(fileSystem => fileSystem.BasePath = _blobPath));
+        });
+
     }
 
     private void ConfigureInMemorySqlite(IServiceCollection services)
@@ -61,6 +74,17 @@ public class GroundStationEntityFrameworkCoreTestModule : AbpModule
     public override void OnApplicationShutdown(ApplicationShutdownContext context)
     {
         _sqliteConnection?.Dispose();
+        try
+        {
+            if (Directory.Exists(_blobPath))
+            {
+                Directory.Delete(_blobPath, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // A file still open by a failing test; the folder is in %TEMP% and can stay.
+        }
     }
 
     private static SqliteConnection CreateDatabaseAndGetConnection()

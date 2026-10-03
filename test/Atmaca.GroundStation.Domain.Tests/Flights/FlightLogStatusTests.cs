@@ -9,7 +9,7 @@ namespace Atmaca.GroundStation.Flights;
 public class FlightLogStatusTests
 {
     private static FlightLog NewLog() =>
-        new(Guid.NewGuid(), "LOG00001.TXT", new string('a', 64), 1024, "logs/LOG00001.TXT", DateTime.UtcNow);
+        new(Guid.NewGuid(), "LOG00001.TXT", new string('a', 64), 1024, "logs/LOG00001.TXT", DateTime.UtcNow, Guid.NewGuid());
 
     [Fact]
     public void New_Log_Is_Uploaded()
@@ -130,6 +130,6 @@ public class FlightLogStatusTests
     public void Checksum_Must_Be_A_Sha256_Hex_String()
     {
         Should.Throw<ArgumentException>(() =>
-            new FlightLog(Guid.NewGuid(), "LOG00001.TXT", "abc", 1, "blob", DateTime.UtcNow));
+            new FlightLog(Guid.NewGuid(), "LOG00001.TXT", "abc", 1, "blob", DateTime.UtcNow, Guid.NewGuid()));
     }
 }

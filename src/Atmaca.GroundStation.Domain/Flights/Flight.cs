@@ -80,6 +80,14 @@ public class Flight : AuditedEntity<Guid>
         Metrics = new List<PerformanceMetric>();
     }
 
+    /// <summary>Start time and home point found by a (re-)analysis of the log.</summary>
+    internal Flight SetRecording(DateTime startTime, HomePoint homePoint)
+    {
+        StartTime = startTime;
+        HomePoint = Check.NotNull(homePoint, nameof(homePoint)).Copy();
+        return this;
+    }
+
     public Flight SetSummary(TimeSpan duration, double maxDistance, double maxAltitude, double consumedMah)
     {
         Duration = duration;

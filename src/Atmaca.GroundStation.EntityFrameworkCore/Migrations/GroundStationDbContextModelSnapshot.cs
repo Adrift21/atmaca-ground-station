@@ -288,6 +288,9 @@ namespace Atmaca.GroundStation.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BatteryId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("BlobName")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -313,6 +316,9 @@ namespace Atmaca.GroundStation.Migrations
                     b.Property<Guid?>("CreatorId")
                         .HasColumnType("uuid")
                         .HasColumnName("CreatorId");
+
+                    b.Property<Guid>("DroneId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ExtraProperties")
                         .IsRequired()
@@ -342,6 +348,16 @@ namespace Atmaca.GroundStation.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("LastModifierId");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("PilotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SafetyParameterSetId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -349,13 +365,26 @@ namespace Atmaca.GroundStation.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)");
 
+                    b.Property<Guid?>("TestSessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("timestamp without time zone");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BatteryId");
+
                     b.HasIndex("Checksum")
                         .IsUnique();
+
+                    b.HasIndex("DroneId");
+
+                    b.HasIndex("PilotId");
+
+                    b.HasIndex("SafetyParameterSetId");
+
+                    b.HasIndex("TestSessionId");
 
                     b.ToTable("AppFlightLogs", (string)null);
                 });
@@ -2746,6 +2775,35 @@ namespace Atmaca.GroundStation.Migrations
                         .HasForeignKey("FlightId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Atmaca.GroundStation.Flights.FlightLog", b =>
+                {
+                    b.HasOne("Atmaca.GroundStation.Fleet.Battery", null)
+                        .WithMany()
+                        .HasForeignKey("BatteryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Atmaca.GroundStation.Fleet.Drone", null)
+                        .WithMany()
+                        .HasForeignKey("DroneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Atmaca.GroundStation.Pilots.Pilot", null)
+                        .WithMany()
+                        .HasForeignKey("PilotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Atmaca.GroundStation.ParameterSets.SafetyParameterSet", null)
+                        .WithMany()
+                        .HasForeignKey("SafetyParameterSetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Atmaca.GroundStation.TestSessions.TestSession", null)
+                        .WithMany()
+                        .HasForeignKey("TestSessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Atmaca.GroundStation.Flights.PerformanceMetric", b =>

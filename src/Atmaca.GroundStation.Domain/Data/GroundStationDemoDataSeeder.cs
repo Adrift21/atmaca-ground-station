@@ -161,7 +161,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
 
         /* Flight logs and flights #16–#23 (mock-up "Flights") */
 
-        var log4 = AnalysedLog("LOG00004.TXT", Tr(2026, 11, 10, 18, 0), 3_520_000);
+        var log4 = AnalysedLog(drone, "LOG00004.TXT", Tr(2026, 11, 10, 18, 0), 3_520_000);
         var f16 = NewFlight(log4, drone, 16, 1, Tr(2026, 11, 10, 16, 5), 4 * 60 + 10, 22, 8, 650, FlightResult.Pass, NorthField)
             .LinkPilot(kaan.Id).LinkBattery(b1.Id).LinkTestSession(firstHover.Id).UseParameterSet(ownerV3.Id);
         AddEvents(f16, (0, FlightEventType.Arm, null), (2, FlightEventType.ModeChange, "EASY"),
@@ -170,7 +170,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             (MetricDefinitions.AltitudeHoldRms, 0.5), (MetricDefinitions.HoverSegmentDuration, 42),
             (MetricDefinitions.ChargeUsed, 650));
 
-        var log5 = AnalysedLog("LOG00005.TXT", Tr(2026, 11, 15, 14, 0), 13_380_000);
+        var log5 = AnalysedLog(drone, "LOG00005.TXT", Tr(2026, 11, 15, 14, 0), 13_380_000);
         var f17 = NewFlight(log5, drone, 17, 1, Tr(2026, 11, 15, 11, 48), 5 * 60 + 44, 104, 25, 900, FlightResult.Pass, NorthField)
             .LinkPilot(kaan.Id).LinkBattery(b2.Id).LinkTestSession(failsafeTrials.Id).UseParameterSet(ownerV3.Id);
         AddEvents(f17, (0, FlightEventType.Arm, null), (3, FlightEventType.ModeChange, "NORMAL"),
@@ -189,7 +189,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         AddMetrics(f18, (MetricDefinitions.FailsafeResponse, 0.5), (MetricDefinitions.LandingError, 2.2),
             (MetricDefinitions.ReturnCost, 0.85), (MetricDefinitions.ChargeUsed, 1690));
 
-        var log6 = AnalysedLog("LOG00006.TXT", Tr(2026, 11, 22, 17, 30), 13_610_000,
+        var log6 = AnalysedLog(drone, "LOG00006.TXT", Tr(2026, 11, 22, 17, 30), 13_610_000,
             framesLostPercent: 3.4, warning: "3.4 % of the frames could not be decoded.");
         var f19 = NewFlight(log6, drone, 19, 1, Tr(2026, 11, 22, 14, 41), 6 * 60 + 30, 180, 22, 1150, FlightResult.Crash, NorthField)
             .LinkPilot(kaan.Id).LinkBattery(b2.Id).LinkTestSession(batteryRth1.Id).UseParameterSet(ownerV4.Id)
@@ -207,7 +207,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             (MetricDefinitions.LandingError, 2.0), (MetricDefinitions.ReturnCost, 0.93),
             (MetricDefinitions.ChargeUsed, 2387));
 
-        var log8 = AnalysedLog("LOG00008.TXT", Tr(2026, 11, 28, 12, 0), 6_790_000);
+        var log8 = AnalysedLog(drone, "LOG00008.TXT", Tr(2026, 11, 28, 12, 0), 6_790_000);
         var f21 = NewFlight(log8, drone, 21, 1, Tr(2026, 11, 28, 10, 40), 8 * 60 + 12, 36, 10, 1310, FlightResult.Fail, NorthField)
             .LinkPilot(kaan.Id).LinkBattery(b2.Id).LinkTestSession(posHold2.Id).UseParameterSet(ownerV4.Id)
             .SetNotes("Before tuning");
@@ -216,7 +216,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             (MetricDefinitions.AltitudeHoldRms, 0.6), (MetricDefinitions.HoverSegmentDuration, 58),
             (MetricDefinitions.ChargeUsed, 1310));
 
-        var log9 = AnalysedLog("LOG00009.TXT", Tr(2026, 11, 28, 12, 5), 7_130_317);
+        var log9 = AnalysedLog(drone, "LOG00009.TXT", Tr(2026, 11, 28, 12, 5), 7_130_317);
         var f22 = NewFlight(log9, drone, 22, 1, Tr(2026, 11, 28, 11, 5), 8 * 60 + 12, 38, 10, 1290, FlightResult.Pass, NorthField)
             .LinkPilot(kaan.Id).LinkBattery(b2.Id).LinkTestSession(posHold2.Id).UseParameterSet(ownerV4.Id)
             .SetNotes("After PID tuning (P +10 %, D +5 %)");
@@ -226,7 +226,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             (MetricDefinitions.ChargeUsed, 1290));
 
         // SCN-01: elif's first flight in the park with one fence breach and release.
-        var log10 = AnalysedLog("LOG00010.TXT", Tr(2026, 11, 28, 16, 0), 5_910_000);
+        var log10 = AnalysedLog(drone, "LOG00010.TXT", Tr(2026, 11, 28, 16, 0), 5_910_000);
         var f23 = NewFlight(log10, drone, 23, 1, Tr(2026, 11, 28, 14, 32), 7 * 60 + 5, 51, 12, 1240, FlightResult.Pass, CityPark)
             .LinkPilot(elif.Id).LinkBattery(b1.Id).LinkTestSession(guestFlights.Id).UseParameterSet(parkV2.Id);
         AddEvents(f23, (0, FlightEventType.Arm, "Home recorded"), (4, FlightEventType.ModeChange, "EASY"),
@@ -303,11 +303,12 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             .SetConditions(windSpeed, temperature);
     }
 
-    private FlightLog AnalysedLog(string fileName, DateTime uploadedAt, long fileSize,
+    private FlightLog AnalysedLog(Drone drone, string fileName, DateTime uploadedAt, long fileSize,
         double? framesLostPercent = null, string? warning = null)
     {
         var checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("atmaca-demo:" + fileName)));
-        var log = new FlightLog(_guidGenerator.Create(), fileName, checksum, fileSize, "demo/" + fileName, uploadedAt);
+        var log = new FlightLog(_guidGenerator.Create(), fileName, checksum, fileSize, "demo/" + fileName, uploadedAt,
+            drone.Id);
         log.StartDecoding();
         log.StartAnalysing(DemoFirmwareVersion, framesLostPercent ?? 0);
         log.CompleteAnalysis(warning);

@@ -1,0 +1,193 @@
+@page "/flight-logs"
+@attribute [Authorize(GroundStationPermissions.Flights.Default)]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.Flights
+@using Volo.Abp.Application.Dtos
+@inject IFlightLogAppService FlightLogAppService
+
+@* Uploaded files with their processing status (Figure 11): analyse again, download the original, delete. *@
+<div class="gs-toolbar">
+    <a href="/flights" class="gs-btn gs-mr-auto">← @L["Menu:Flights"]</a>
+    @if (CanUpload)
+    {
+        <button type="button" class="gs-btn gs-btn-primary" @onclick="() => UploadOpen = true">@L["Flights:UploadLog"]</button>
+    }
+</div>
+
+<div class="gs-card gs-card-table">
+    <table class="gs-table">
+        <thead>
+            <tr>
+                <th>@L["FlightLogs:File"]</th>
+                <th>@L["FlightLogs:Uploaded"]</th>
+                <th>@L["FlightLogs:By"]</th>
+                <th>@L["FlightLogs:Size"]</th>
+                <th>@L["FlightLogs:Status"]</th>
+                <th>@L["Menu:Flights"]</th>
+                <th>@L["FlightLogs:Note"]</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var log in Logs)
+            {
+                <tr>
+                    <td>
+                        <b>@log.FileName</b>
+                        <div class="gs-hint" title="SHA-256 @log.Checksum">SHA-256 @log.Checksum[..12]…</div>
+                    </td>
+                    <td class="gs-nowrap">@GsFormat.DateTime(Local(log.UploadedAt))</td>
+                    <td>@(log.UploadedBy ?? "–")</td>
+                    <td class="gs-nowrap">@GsFormat.FileSize(log.FileSize)</td>
+                    <td><span class="gs-tag @StatusCss(log.Status)">@L[$"Enum:FlightLogStatus.{log.Status}"]</span></td>
+                    <td class="gs-nowrap">
+                        @if (log.Flights.Count == 0)
+                        {
+                            <span class="gs-muted">–</span>
+                        }
+                        @foreach (var flight in log.Flights)
+                        {
+                            <a href="/flights/@flight.Number" class="gs-link">#@flight.Number</a>
+                            <span> </span>
+                        }
+                    </td>
+                    <td class="gs-muted"><div class="gs-note" title="@log.StatusMessage">@log.StatusMessage</div></td>
+                    <td class="gs-nowrap gs-actions-cell">
+                        @if (!log.HasOriginal)
+                        {
+                            <span class="gs-hint">@L["FlightLogs:NoOriginal"]</span>
+                        }
+                        else
+                        {
+                            @if (CanUpload)
+                            {
+                                <button type="button" class="gs-btn gs-btn-sm" disabled="@(BusyId != null || IsProcessing(log))"
+                                        @onclick="() => AnalyseAsync(log)">
+                                    @(BusyId == log.Id ? L["Upload:Analysing"] : L["FlightLogs:Analyse"])
+                                </button>
+                            }
+                            <a class="gs-btn gs-btn-sm" href="@($"api/app/flight-log/{log.Id}/original-file")" target="_blank">@L["FlightLogs:Download"]</a>
+                        }
+                        @if (CanDelete)
+                        {
+                            <button type="button" class="gs-btn gs-btn-sm gs-btn-danger" disabled="@(BusyId != null)" @onclick="() => DeleteAsync(log)">@L["FlightLogs:Delete"]</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="gs-table-foot">
+        <span class="gs-muted">@L["FlightLogs:Showing", Logs.Count, TotalCount]</span>
+        @if (TotalCount > PageSize)
+        {
+            <span class="gs-pager">
+                <button type="button" class="gs-btn gs-btn-sm" disabled="@(PageIndex == 0)" @onclick="() => GoToPageAsync(PageIndex - 1)">@L["Flights:Previous"]</button>
+                <button type="button" class="gs-btn gs-btn-sm" disabled="@((PageIndex + 1) * PageSize >= TotalCount)" @onclick="() => GoToPageAsync(PageIndex + 1)">@L["Flights:Next"]</button>
+            </span>
+        }
+    </div>
+</div>
+
+<UploadLogDialog Visible="UploadOpen" OnClosed="OnUploadClosedAsync" />
+
+@code {
+    private const int PageSize = 20;
+
+    private IReadOnlyList<FlightLogDto> Logs { get; set; } = [];
+    private long TotalCount { get; set; }
+    private int PageIndex { get; set; }
+    private bool CanUpload { get; set; }
+    private bool CanDelete { get; set; }
+    private bool UploadOpen { get; set; }
+    private Guid? BusyId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        SetPageHeader(L["FlightLogs:Title"], L["FlightLogs:Subtitle"]);
+        CanUpload = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.Flights.Upload);
+        CanDelete = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.Flights.Delete);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await FlightLogAppService.GetListAsync(new PagedResultRequestDto
+        {
+            SkipCount = PageIndex * PageSize,
+            MaxResultCount = PageSize
+        });
+        Logs = result.Items;
+        TotalCount = result.TotalCount;
+    }
+
+    private async Task GoToPageAsync(int pageIndex)
+    {
+        PageIndex = pageIndex;
+        await LoadAsync();
+    }
+
+    private static bool IsProcessing(FlightLogDto log) =>
+        log.Status is FlightLogStatus.Decoding or FlightLogStatus.Analysing;
+
+    private static string StatusCss(FlightLogStatus status) => status switch
+    {
+        FlightLogStatus.Analyzed => "ok",
+        FlightLogStatus.AnalyzedWithWarnings => "warn",
+        FlightLogStatus.Failed => "bad",
+        FlightLogStatus.Decoding or FlightLogStatus.Analysing => "info",
+        _ => "grey"
+    };
+
+    private async Task AnalyseAsync(FlightLogDto log)
+    {
+        BusyId = log.Id;
+        FlightLogDto? result = null;
+        var errors = await SubmitAsync(async () => result = await FlightLogAppService.AnalyseAsync(log.Id));
+        BusyId = null;
+
+        if (errors.Count > 0)
+        {
+            await Message.Warn(string.Join(" ", errors));
+        }
+        else if (result != null)
+        {
+            var status = L[$"Enum:FlightLogStatus.{result.Status}"];
+            await (result.Status == FlightLogStatus.Failed
+                ? Notify.Warn(L["FlightLogs:Analysed", log.FileName, status])
+                : Notify.Success(L["FlightLogs:Analysed", log.FileName, status]));
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(FlightLogDto log)
+    {
+        var flights = log.Flights.Count == 0 ? "–" : string.Join(", ", log.Flights.Select(f => "#" + f.Number));
+        if (!await Message.Confirm(L["FlightLogs:DeleteConfirm", log.FileName, flights]))
+        {
+            return;
+        }
+
+        BusyId = log.Id;
+        var errors = await SubmitAsync(() => FlightLogAppService.DeleteAsync(log.Id));
+        BusyId = null;
+        if (errors.Count > 0)
+        {
+            await Message.Warn(string.Join(" ", errors));
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task OnUploadClosedAsync(bool stored)
+    {
+        UploadOpen = false;
+        if (stored)
+        {
+            PageIndex = 0;
+            await LoadAsync();
+        }
+    }
+}

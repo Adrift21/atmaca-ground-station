@@ -6,6 +6,17 @@ public static class GroundStationDomainErrorCodes
 
     public const string FlightLogInvalidStatusTransition = "GroundStation:FlightLog:InvalidStatusTransition";
 
+    /// <summary>Figure 11: an upload is accepted only if its checksum is new.</summary>
+    public const string FlightLogDuplicate = "GroundStation:FlightLog:Duplicate";
+
+    public const string FlightLogUnsupportedFileType = "GroundStation:FlightLog:UnsupportedFileType";
+
+    public const string FlightLogTooLarge = "GroundStation:FlightLog:TooLarge";
+
+    public const string FlightLogEmpty = "GroundStation:FlightLog:Empty";
+
+    public const string FlightLogOriginalMissing = "GroundStation:FlightLog:OriginalMissing";
+
     /// <summary>UC-16 exception 16.0.E2.</summary>
     public const string LastActiveAdministrator = "GroundStation:User:LastActiveAdministrator";
 

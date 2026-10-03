@@ -7,6 +7,7 @@
         <Project Path="src/Atmaca.GroundStation.Application/Atmaca.GroundStation.Application.csproj" />
         <Project Path="src/Atmaca.GroundStation.EntityFrameworkCore/Atmaca.GroundStation.EntityFrameworkCore.csproj" />
         <Project Path="src/Atmaca.GroundStation.Domain.Shared/Atmaca.GroundStation.Domain.Shared.csproj" />
+        <Project Path="src/Atmaca.GroundStation.Analysis/Atmaca.GroundStation.Analysis.csproj" />
         <Project Path="src/Atmaca.GroundStation.Application.Contracts/Atmaca.GroundStation.Application.Contracts.csproj" />
         <Project Path="src/Atmaca.GroundStation.HttpApi/Atmaca.GroundStation.HttpApi.csproj" />
         <Project Path="src/Atmaca.GroundStation.HttpApi.Client/Atmaca.GroundStation.HttpApi.Client.csproj" />
@@ -18,6 +19,7 @@
         <Project Path="test/Atmaca.GroundStation.EntityFrameworkCore.Tests/Atmaca.GroundStation.EntityFrameworkCore.Tests.csproj" />
         <Project Path="test/Atmaca.GroundStation.TestBase/Atmaca.GroundStation.TestBase.csproj" />
         <Project Path="test/Atmaca.GroundStation.Domain.Tests/Atmaca.GroundStation.Domain.Tests.csproj" />
+        <Project Path="test/Atmaca.GroundStation.Analysis.Tests/Atmaca.GroundStation.Analysis.Tests.csproj" />
         <Project Path="test/Atmaca.GroundStation.HttpApi.Client.ConsoleTestApp/Atmaca.GroundStation.HttpApi.Client.ConsoleTestApp.csproj" />
     </Folder>
 </Solution>

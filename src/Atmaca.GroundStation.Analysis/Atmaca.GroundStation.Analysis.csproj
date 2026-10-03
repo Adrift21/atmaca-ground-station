@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\common.props" />
+
+  <!--
+    Log analysis without ABP, database or I/O beyond readers: pure functions over normalized samples.
+    Parsing: decoder output → normalized samples. Flights/Metrics: normalized samples → flights, events, metrics.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Atmaca.GroundStation.Analysis</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Shared kernel only: FlightMode, RthReason and the metric catalogue. -->
+    <ProjectReference Include="..\Atmaca.GroundStation.Domain.Shared\Atmaca.GroundStation.Domain.Shared.csproj" />
+  </ItemGroup>
+
+</Project>
