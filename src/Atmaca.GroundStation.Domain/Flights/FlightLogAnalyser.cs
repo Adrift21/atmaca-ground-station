@@ -5,14 +5,21 @@ using System.Linq;
 using System.Threading.Tasks;
 using Atmaca.GroundStation.Analysis;
 using Atmaca.GroundStation.Analysis.Flights;
+using Atmaca.GroundStation.Analysis.Metrics;
+using Atmaca.GroundStation.Fleet;
 using Atmaca.GroundStation.Flights.Decoding;
+using Atmaca.GroundStation.ParameterSets;
+using Atmaca.GroundStation.Pilots;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Domain.Services;
 
 namespace Atmaca.GroundStation.Flights;
 
 /// <param name="Flights">Flights found in the log, in order.</param>
-/// <param name="Warnings">Reasons for AnalyzedWithWarnings (Figure 11: frames lost or unknown firmware, …).</param>
+/// <param name="Warnings">
+/// Reasons for AnalyzedWithWarnings (Figure 11: frames lost or unknown firmware, …) and the findings of the flights.
+/// </param>
 public sealed record FlightLogAnalysisResult(IReadOnlyList<Flight> Flights, IReadOnlyList<string> Warnings)
 {
     public string? Warning => Warnings.Count == 0 ? null : string.Join(" ", Warnings);
@@ -20,18 +27,30 @@ public sealed record FlightLogAnalysisResult(IReadOnlyList<Flight> Flights, IRea
 
 /// <summary>
 /// Creates or refreshes the flights of a log from decoded samples (UC-19): one flight per arming, its summary
-/// values and its 10 Hz telemetry (CLAUDE.md rule 4). A flight found again by a re-analysis keeps its number and
-/// the metadata edited by the users; only the recorded data is replaced.
+/// values, its 10 Hz telemetry (CLAUDE.md rule 4), its events and metrics and the overall result. A flight found
+/// again by a re-analysis keeps its number and the metadata edited by the users; only the recorded data and the
+/// analysis are replaced. Fence and battery metrics use the parameter set and battery linked to the flight.
 /// </summary>
 public class FlightLogAnalyser : DomainService
 {
     private readonly IRepository<Flight, Guid> _flightRepository;
     private readonly IRepository<TelemetrySample> _sampleRepository;
+    private readonly IRepository<SafetyParameterSet, Guid> _parameterSetRepository;
+    private readonly IRepository<Battery, Guid> _batteryRepository;
+    private readonly IDataFilter _dataFilter;
 
-    public FlightLogAnalyser(IRepository<Flight, Guid> flightRepository, IRepository<TelemetrySample> sampleRepository)
+    public FlightLogAnalyser(
+        IRepository<Flight, Guid> flightRepository,
+        IRepository<TelemetrySample> sampleRepository,
+        IRepository<SafetyParameterSet, Guid> parameterSetRepository,
+        IRepository<Battery, Guid> batteryRepository,
+        IDataFilter dataFilter)
     {
         _flightRepository = flightRepository;
         _sampleRepository = sampleRepository;
+        _parameterSetRepository = parameterSetRepository;
+        _batteryRepository = batteryRepository;
+        _dataFilter = dataFilter;
     }
 
     /// <param name="log">Loaded with its flights (includeDetails).</param>
@@ -86,6 +105,11 @@ public class FlightLogAnalyser : DomainService
 
             flight.SetSummary(summary.Duration, summary.MaxDistance, summary.MaxAltitude, summary.ConsumedMah);
             await _sampleRepository.InsertManyAsync(ToTelemetry(flight.Id, samples, segment));
+
+            var track = FlightTrack.Of(samples, segment);
+            var evaluation = FlightEvaluator.Evaluate(track, await GetEvaluationSettingsAsync(flight));
+            StoreEvaluation(flight, track, evaluation, incompleteData: decoded.FramesLostPercent is > 0);
+            warnings.AddRange(evaluation.Findings.Select(f => $"Flight #{flight.Number}: {f.Message}"));
             flights.Add(flight);
         }
 
@@ -95,6 +119,50 @@ public class FlightLogAnalyser : DomainService
         }
 
         return new FlightLogAnalysisResult(flights, warnings);
+    }
+
+    private async Task<EvaluationSettings> GetEvaluationSettingsAsync(Flight flight)
+    {
+        var set = flight.SafetyParameterSetId == null
+            ? null
+            : await _parameterSetRepository.FindAsync(flight.SafetyParameterSetId.Value);
+
+        Battery? battery;
+        using (_dataFilter.Disable<Volo.Abp.ISoftDelete>())
+        {
+            // A battery retired since the flight still gives the capacity it had.
+            battery = flight.BatteryId == null ? null : await _batteryRepository.FindAsync(flight.BatteryId.Value);
+        }
+
+        return new EvaluationSettings(
+            set == null
+                ? null
+                : new FenceSettings(set.FenceRule.RadiusR, set.FenceRule.AltitudeH, set.FenceRule.ConfirmTime,
+                    Mandatory: set.Type == PilotType.Guest),
+            set == null
+                ? null
+                : new BatterySettings(set.BatteryRthRule.NominalCapacityC, set.BatteryRthRule.LandingReserveR,
+                    set.BatteryRthRule.LandingAllowanceL, set.BatteryRthRule.ReturnCostK, set.BatteryRthRule.WarningTime),
+            battery?.NominalCapacity);
+    }
+
+    /// <summary>Replaces events, metrics and result. Event times are stored relative to the arming.</summary>
+    private void StoreEvaluation(Flight flight, FlightTrack track, FlightEvaluation evaluation, bool incompleteData)
+    {
+        flight.ClearAnalysis();
+        foreach (var e in evaluation.Events)
+        {
+            var sample = track[e.SampleIndex];
+            flight.AddEvent(GuidGenerator.Create(), Math.Round(e.Time - track[0].Time, 3), e.Type, e.Reason,
+                sample.Latitude, sample.Longitude);
+        }
+
+        foreach (var m in evaluation.Metrics)
+        {
+            flight.AddMetric(GuidGenerator.Create(), m.Definition.Name, m.Value, m.Definition.Unit, m.Threshold, m.Passed);
+        }
+
+        flight.SetResult(evaluation.OverallResult(incompleteData));
     }
 
     private static IEnumerable<TelemetrySample> ToTelemetry(Guid flightId, IReadOnlyList<NormalizedSample> samples,

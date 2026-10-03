@@ -122,7 +122,7 @@
                     ✔ @(Result.Flights.Count == 0 ? L["Upload:NoFlights"] : L["Upload:FlightsDetected", Result.Flights.Count])
                     @foreach (var flight in Result.Flights)
                     {
-                        <div>#@flight.Number · @GsFormat.Duration(flight.Duration) · @L["Upload:MaxDistance", GsFormat.Metres(flight.MaxDistance)]</div>
+                        <div>#@flight.Number · @GsFormat.Duration(flight.Duration) · @L["Upload:MaxDistance", GsFormat.Metres(flight.MaxDistance)] · <ResultTag Result="flight.OverallResult" /></div>
                     }
                 </div>
                 @if (Result.Status == FlightLogStatus.AnalyzedWithWarnings)

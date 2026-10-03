@@ -69,6 +69,8 @@ public class FlightLogFlightDto
     public TimeSpan Duration { get; set; }
 
     public double MaxDistance { get; set; }
+
+    public FlightResult OverallResult { get; set; }
 }
 
 public class FlightLogUploadOptionsDto

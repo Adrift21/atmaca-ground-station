@@ -63,6 +63,22 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   analizden önce dosyanın değişmediği kontrol edilir. Başarısız analiz mevcut uçuşları değiştirmez (NFR-R8).
 - Analiz katmanı ayrı projede: `src/Atmaca.GroundStation.Analysis` (ABP'siz, saf fonksiyonlar) ve testleri.
 
+## Olaylar ve metrikler (UC-19, SC-2 … SC-6)
+- `Analysis/Metrics/FlightMetrics` = `tools/metrics_ref.py`'nin birebir portu (aynı kurallar, aynı 1e-9 toleransı).
+  `FlightEvaluator` bir uçuşta hangi kriterin gerçekten test edildiğine karar verir ve sonucu üretir:
+  - SC-2 hover: en uzun EASY + ortalanmış çubuk bölümü (≥ 20 s).
+  - SC-6 çit: uçuşa bağlı parametre setinin R/H/onay süresiyle. Misafir setlerinde çit hep açık sayılır: R aşılıp
+    çit-RTH gelmezse uçuş **Fail**. Sahip setinde çit kapatılmış olabileceği için RTH yoksa değerlendirilmez.
+  - SC-5 batarya: yalnız BATTERY-RTH olan uçuşlarda; kalan kapasite % her uçuşta (uçulan bataryanın nominal
+    kapasitesiyle, yoksa setin C değeriyle).
+  - SC-3 iniş hatası: yalnız RTH ile (ya da RTH → LAND) biten uçuşlarda. SC-4: link kaybı + FAILSAFE-RTH varsa.
+  - Sonuç: herhangi bir eşik aşılırsa Fail; değerlendirilemeyen kısım (ör. çit-RTH var ama set yok) veya kayıp
+    frame varsa Warnings; eşikli metrik varsa Pass; yoksa Not evaluated. Bulgular log durum mesajında “Flight #n: …”.
+- Olay zamanları uçuşun başına (arming) göre saniyedir; telemetri zamanı log zamanıdır (`time_s`).
+- Testler: `ReferenceTruthTests` (`check_truth.py` portu, aynı toleranslar), `ReferenceImplementationTests`
+  (Python çıktılarıyla 1e-9), `FlightEvaluatorTests`. Kapsam ölçümü:
+  `dotnet test test/Atmaca.GroundStation.Analysis.Tests --collect:"XPlat Code Coverage"` (analiz kütüphanesi ≈ %98 satır).
+
 ## Hesaplar, roller, pilotlar
 - İki rol: **Administrator** (ABP'nin `admin` rolü, tüm izinler) ve **Analyst** (uçuşlar, analiz, oturumlar, dışa aktarma;
   parametre setleri salt okunur). İzinler `Domain.Shared/Permissions/GroundStationPermissions.cs` içinde.

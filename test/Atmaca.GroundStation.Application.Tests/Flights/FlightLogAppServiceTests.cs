@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Atmaca.GroundStation.Metrics;
 using Atmaca.GroundStation.Pilots;
 using Atmaca.GroundStation.TestSessions;
 using Shouldly;
@@ -87,7 +88,45 @@ public abstract class FlightLogAppServiceTests<TStartupModule> : GroundStationAp
         listed.BatteryLabel.ShouldBe("B1");
         listed.TestSessionName.ShouldBe("Guest flights");
         listed.ParameterSetName.ShouldBe("Guest – Park");
-        listed.OverallResult.ShouldBe(FlightResult.NotEvaluated);
+
+        // Evaluated against Guest – Park v2 (R 50 m, H 30 m) and B1 (3000 mAh), see samples/guest_fence.truth.json.
+        flight.OverallResult.ShouldBe(FlightResult.Pass);
+        listed.OverallResult.ShouldBe(FlightResult.Pass);
+        var stored = await WithUnitOfWorkAsync(async () => (await _flightLogRepository.GetAsync(uploaded.Id)).Flights.Single());
+        stored.Events.OrderBy(e => e.Time).Select(e => (e.Type, e.Time)).ShouldBe([
+            (FlightEventType.Arm, 0), (FlightEventType.FenceBreach, 18.7), (FlightEventType.RthStart, 19.5),
+            (FlightEventType.FenceRelease, 28), (FlightEventType.Landing, 43.6), (FlightEventType.Disarm, 52.7)
+        ]);
+        stored.Events.ShouldAllBe(e => e.Latitude != null && e.Longitude != null);
+        var response = stored.Metrics.Single(m => m.Name == MetricNames.FenceResponse);
+        response.Value.ShouldBe(0.8, tolerance: 1e-9);
+        (response.Unit, response.Threshold, response.Passed).ShouldBe(("s", 1.0, true));
+        stored.Metrics.Select(m => m.Name).ShouldBe([
+            MetricNames.FenceResponse, MetricNames.FenceOvershootHorizontal, MetricNames.FenceOvershootVertical,
+            MetricNames.RemainingCapacity, MetricNames.ChargeUsed
+        ], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task Flight_Without_Parameter_Set_Is_Evaluated_With_A_Warning()
+    {
+        var analysed = await _flightLogAppService.AnalyseAsync((await UploadSampleAsync("guest_fence")).Id);
+
+        analysed.Status.ShouldBe(FlightLogStatus.AnalyzedWithWarnings);
+        analysed.StatusMessage!.ShouldContain(
+            "Flight #24: A fence RTH started at 19.5 s, but the flight has no safety parameter set");
+        analysed.Flights.Single().OverallResult.ShouldBe(FlightResult.Warnings);
+    }
+
+    [Fact]
+    public async Task Failed_Criterion_Fails_The_Flight()
+    {
+        var analysed = await _flightLogAppService.AnalyseAsync((await UploadSampleAsync("hover_before_tuning")).Id);
+
+        // SC-2: drift RMS 1.9 m > 1.5 m.
+        analysed.Flights.Single().OverallResult.ShouldBe(FlightResult.Fail);
+        var stored = await WithUnitOfWorkAsync(async () => (await _flightLogRepository.GetAsync(analysed.Id)).Flights.Single());
+        stored.Metrics.Single(m => m.Name == MetricNames.HoverDriftRms).Passed.ShouldBe(false);
     }
 
     [Fact]
@@ -143,6 +182,12 @@ public abstract class FlightLogAppServiceTests<TStartupModule> : GroundStationAp
         again.Id.ShouldBe(first.Id);
         again.Number.ShouldBe(first.Number);
         (await CountSamplesAsync(again.Id)).ShouldBe(File.ReadAllLines(SamplePath("failsafe_rth.csv")).Length - 1);
+
+        // Events and metrics are replaced, not added a second time.
+        var stored = await WithUnitOfWorkAsync(async () => (await _flightLogRepository.GetAsync(uploaded.Id)).Flights.Single());
+        stored.Events.Count(e => e.Type == FlightEventType.RthStart).ShouldBe(1);
+        stored.Metrics.Count(m => m.Name == MetricNames.FailsafeResponse).ShouldBe(1);
+        again.OverallResult.ShouldBe(FlightResult.Pass);
     }
 
     [Fact]

@@ -277,7 +277,8 @@ public class FlightLogAppService : GroundStationAppService, IFlightLogAppService
             .OrderBy(f => f.IndexInLog)
             .Select(f => new FlightLogFlightDto
             {
-                Id = f.Id, Number = f.Number, IndexInLog = f.IndexInLog, Duration = f.Duration, MaxDistance = f.MaxDistance
+                Id = f.Id, Number = f.Number, IndexInLog = f.IndexInLog, Duration = f.Duration,
+                MaxDistance = f.MaxDistance, OverallResult = f.OverallResult
             }));
 
         return new FlightLogDto
