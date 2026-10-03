@@ -36,6 +36,9 @@ public class FenceRule : ValueObject
     /// <summary>Radius of the release boundary, R − m.</summary>
     public double ReleaseRadius => RadiusR - ReleaseMarginM;
 
+    /// <summary>Altitude of the release boundary, H − m.</summary>
+    public double ReleaseAltitude => AltitudeH - ReleaseMarginM;
+
     /// <summary>
     /// EF Core tracks an owned value object as part of exactly one owner, so an instance must never be
     /// shared between two entities (e.g. two versions of a set). Owners store a copy.

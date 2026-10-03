@@ -32,7 +32,8 @@ Authoritative requirements: `docs/RAD.pdf`
 - Decoder: INAV `blackbox_decode` from https://github.com/iNavFlight/blackbox-tools (GPL-3.0). Run it as an
   **external process** – never link it into our code. Build it inside the Docker image.
 - Maps: Leaflet + OpenStreetMap tiles via JS interop, with attribution “© OpenStreetMap contributors”; tile URL configurable
-- Charts: pick one Blazor chart library (e.g. Blazor-ApexCharts) and use it consistently; downsample series for display
+- Charts: uPlot (MIT) via JS interop, used consistently; downsample series for display (Blazor-ApexCharts was
+  rejected: its licence is no longer open source)
 - Packaging: Docker Compose (app + PostgreSQL), one-command start (NFR-K2)
 
 Create the solution with the current ABP CLI. Check the exact flags first (`abp new --help`); intended result:
@@ -116,5 +117,6 @@ Port `check_truth.py` to xUnit: the C# engine must reproduce every value in `sam
 
 ## Open items (ask the user / resolve later)
 - Real `blackbox_decode` CSV column names → write the parser mapping when the first bench log exists.
-- INAV version that will be flashed on the drone (target **GEPRCF405**) → pick the first script template.
+- ~~INAV version that will be flashed on the drone~~ → decided: **INAV 9.1.0** (stable; target GEPRCF405), script
+  template `inav-9.1`. Deviations from the RAD caused by INAV 9.1 are listed in `docs/rad-deviations.md`.
 - Whether logic-condition states / GVARs appear in blackbox logs (would make the RTH reason exact instead of inferred).

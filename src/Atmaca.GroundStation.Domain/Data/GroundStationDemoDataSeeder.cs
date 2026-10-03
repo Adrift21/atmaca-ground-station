@@ -27,7 +27,8 @@ namespace Atmaca.GroundStation.Data;
 /// </summary>
 public class GroundStationDemoDataSeeder : ITransientDependency
 {
-    private const string DemoFirmwareVersion = "8.0";
+    /// <summary>INAV version of the air vehicle (decided in October 2026: the stable 9.1.0).</summary>
+    private const string DemoFirmwareVersion = "9.1.0";
 
     private static readonly HomePoint NorthField = new(41.17000, 29.60000, 0);
     private static readonly HomePoint CityPark = new(41.17104, 29.60282, 0);

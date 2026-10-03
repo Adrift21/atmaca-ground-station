@@ -21,7 +21,7 @@ public class ConfigurationScript : CreationAuditedAggregateRoot<Guid>
 
     public string Text { get; private set; }
 
-    /// <summary>SHA-256 of <see cref="Text"/>, lower-case hex.</summary>
+    /// <summary>SHA-256 of the script body (the lines below the header), lower-case hex, as printed in the header.</summary>
     public string Hash { get; private set; }
 
     public DateTime GeneratedAt { get; private set; }

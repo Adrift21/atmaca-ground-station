@@ -1,0 +1,280 @@
+@page "/parameter-sets/new"
+@page "/parameter-sets/{Id:guid}"
+@attribute [Authorize(GroundStationPermissions.ParameterSets.Default)]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.ParameterSets
+@using Atmaca.GroundStation.Pilots
+
+@* Safety parameter set editor (UC-23, SCN-07, mock-up "Safety parameter set"). *@
+
+@if (Values == null)
+{
+    <div class="gs-card gs-muted">…</div>
+}
+else
+{
+    <div class="gs-editor-head">
+        <div class="gs-editor-title">
+            @if (IsNew)
+            {
+                <div class="gs-field">
+                    <label for="set-name">@L["ParameterSetEditor:Name"]</label>
+                    <input id="set-name" class="gs-input gs-w-320" maxlength="@SafetyParameterSetConsts.MaxNameLength" @bind="Name" @bind:after="MarkDirty" />
+                </div>
+                @if (Source == null)
+                {
+                    <div class="gs-field">
+                        <label for="set-type">@L["ParameterSetEditor:Type"]</label>
+                        <select id="set-type" class="gs-input" @bind="Type" @bind:after="OnTypeChangedAsync">
+                            <option value="@PilotType.Guest">@L["Enum:PilotType.Guest"]</option>
+                            <option value="@PilotType.Owner">@L["Enum:PilotType.Owner"]</option>
+                        </select>
+                    </div>
+                }
+            }
+            else
+            {
+                <h2>@Set!.Name</h2>
+            }
+            <div class="gs-muted gs-editor-sub">
+                <span class="gs-tag @(Type == PilotType.Owner ? "info" : "warn")">@L["ParameterSetEditor:TypeSet", L[$"Enum:PilotType.{Type}"]]</span>
+                @Subtitle
+            </div>
+        </div>
+        <div class="gs-editor-actions">
+            <a href="/parameter-sets" class="gs-btn">@L["Cancel"]</a>
+            @if (!IsNew && CanEdit)
+            {
+                <a href="@($"/parameter-sets/new?copyFrom={Set!.Id}")" class="gs-btn">@L["ParameterSetEditor:Copy"]</a>
+            }
+            @if (Editable)
+            {
+                <button type="button" class="gs-btn gs-btn-primary" disabled="@(!Dirty || Busy)" @onclick="SaveAsync">
+                    @(IsNew ? L["Save"] : L["ParameterSetEditor:SaveNewVersion", Set!.LatestVersion + 1])
+                </button>
+            }
+            @if (!IsNew)
+            {
+                <a href="@($"/parameter-sets/{Set!.Id}/script")" class="gs-btn @(Dirty ? "disabled" : null)"
+                   title="@(Dirty ? L["ParameterSetEditor:UnsavedChanges"].Value : null)" aria-disabled="@(Dirty ? "true" : "false")"
+                   @onclick:preventDefault="Dirty">@L["ParameterSetEditor:GenerateScript"]</a>
+            }
+        </div>
+    </div>
+
+    @if (!IsNew && !Set!.IsLatest)
+    {
+        <div class="gs-result warn gs-mb">
+            @L["ParameterSetEditor:ReadOnlyOld", Set.LatestVersion]
+            <a class="gs-link" href="@($"/parameter-sets/{Set.Versions[0].Id}")">@L["ParameterSetEditor:OpenLatest", Set.LatestVersion]</a>
+        </div>
+    }
+    else if (!CanEdit)
+    {
+        <div class="gs-result gs-mb">@L["ParameterSetEditor:ReadOnlyRole"]</div>
+    }
+
+    @if (Violations.Count > 0)
+    {
+        <div class="gs-error-box gs-mb" role="alert">
+            <b>@L["ParameterSetEditor:RulesViolated", Violations.Count]</b>
+            <ul>
+                @foreach (var violation in Violations)
+                {
+                    <li>@violation.Message</li>
+                }
+            </ul>
+        </div>
+    }
+    <FormErrors Errors="SaveErrors" />
+
+    <div class="gs-param-grid">
+        <div class="gs-card">
+            <div class="gs-card-head">
+                <h3>@(Type == PilotType.Guest ? L["ParameterSetEditor:GuestFence"] : L["ParameterSetEditor:Fence"])</h3>
+                <span class="gs-hint">@(Type == PilotType.Owner ? L["ParameterSetEditor:OwnerFenceHint"] : L["ParameterSetEditor:GuestFenceHint"])</span>
+            </div>
+            <ParameterField Field="@SafetyParameterFields.RadiusR" Label="@L["ParameterSetEditor:RadiusR"]" Unit="m"
+                            Hint="@Between(SafetyParameterLimits.RadiusMin, SafetyParameterLimits.RadiusMax, "m")"
+                            @bind-Value="Values.RadiusR" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.RadiusR)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.AltitudeH" Label="@L["ParameterSetEditor:AltitudeH"]" Unit="m"
+                            Hint="@L["ParameterSetEditor:ShgmLimit", Between(SafetyParameterLimits.FenceAltitudeMin, SafetyParameterLimits.FenceAltitudeMax, "m")]"
+                            @bind-Value="Values.AltitudeH" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.AltitudeH)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.ReleaseMarginM" Label="@L["ParameterSetEditor:ReleaseMarginM"]" Unit="m"
+                            Hint="@L["ParameterSetEditor:MarginRange", M(Values.RadiusR / 2)]"
+                            @bind-Value="Values.ReleaseMarginM" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.ReleaseMarginM)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.FenceConfirmTime" Label="@L["ParameterSetEditor:FenceConfirmTime"]" Unit="s"
+                            Hint="@Between(SafetyParameterLimits.FenceConfirmMin, SafetyParameterLimits.FenceConfirmMax, "s")"
+                            @bind-Value="Values.FenceConfirmTime" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.FenceConfirmTime)" ReadOnly="@(!Editable)" />
+        </div>
+
+        <div class="gs-card">
+            <div class="gs-card-head">
+                <h3>@L["ParameterSetEditor:Battery"]</h3>
+                <span class="gs-hint">@L["ParameterSetEditor:BatteryHint"]</span>
+            </div>
+            <ParameterField Field="@SafetyParameterFields.NominalCapacityC" Label="@L["ParameterSetEditor:NominalCapacityC"]" Unit="mAh"
+                            Hint="@Between(SafetyParameterLimits.CapacityMin, SafetyParameterLimits.CapacityMax, "mAh")"
+                            @bind-Value="Values.NominalCapacityC" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.NominalCapacityC)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.LandingReservePercent" Label="@L["ParameterSetEditor:LandingReservePercent"]" Unit="%"
+                            Hint="@Between(SafetyParameterLimits.LandingReserveMin, SafetyParameterLimits.LandingReserveMax, "%")"
+                            @bind-Value="Values.LandingReservePercent" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.LandingReservePercent)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.LandingAllowanceL" Label="@L["ParameterSetEditor:LandingAllowanceL"]" Unit="mAh"
+                            Hint="@Between(SafetyParameterLimits.LandingAllowanceMin, SafetyParameterLimits.LandingAllowanceMax, "mAh")"
+                            @bind-Value="Values.LandingAllowanceL" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.LandingAllowanceL)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.ReturnCostK" Label="@L["ParameterSetEditor:ReturnCostK"]" Unit="mAh/m"
+                            Hint="@(KHint ?? Between(SafetyParameterLimits.ReturnCostMin, SafetyParameterLimits.ReturnCostMax, "mAh/m"))"
+                            @bind-Value="Values.ReturnCostK" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.ReturnCostK)" ReadOnly="@(!Editable)">
+                <Extra>
+                    @if (Editable)
+                    {
+                        <button type="button" class="gs-btn gs-btn-sm" @onclick="OpenSuggestionAsync">@L["ParameterSetEditor:SuggestK"]</button>
+                    }
+                </Extra>
+            </ParameterField>
+            <ParameterField Field="@SafetyParameterFields.BatteryConfirmTime" Label="@L["ParameterSetEditor:BatteryConfirmTime"]" Unit="s"
+                            Hint="@Between(SafetyParameterLimits.BatteryConfirmMin, SafetyParameterLimits.BatteryConfirmMax, "s")"
+                            @bind-Value="Values.BatteryConfirmTime" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.BatteryConfirmTime)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.WarningTime" Label="@L["ParameterSetEditor:WarningTime"]" Unit="s"
+                            Hint="@Between(SafetyParameterLimits.WarningTimeMin, SafetyParameterLimits.WarningTimeMax, "s")"
+                            @bind-Value="Values.WarningTime" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.WarningTime)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.CriticalCellVoltage" Label="@L["ParameterSetEditor:CriticalCellVoltage"]" Unit="V"
+                            Hint="@Between(SafetyParameterLimits.CriticalCellVoltageMin, SafetyParameterLimits.CriticalCellVoltageMax, "V")"
+                            @bind-Value="Values.CriticalCellVoltage" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.CriticalCellVoltage)" ReadOnly="@(!Editable)" />
+        </div>
+
+        <div class="gs-card">
+            <h3>@L["ParameterSetEditor:Return"]</h3>
+            <ParameterField Field="@SafetyParameterFields.RthAltitude" Label="@L["ParameterSetEditor:RthAltitude"]" Unit="m"
+                            Hint="@(Type == PilotType.Guest
+                                      ? L["ParameterSetEditor:NotUsedByScript", L["ParameterSetEditor:AtMostGlobal", M(SafetyParameterLimits.RthAltitudeMin), M(Values.GlobalMaxAltitude)]]
+                                      : L["ParameterSetEditor:AtMostGlobal", M(SafetyParameterLimits.RthAltitudeMin), M(Values.GlobalMaxAltitude)])"
+                            @bind-Value="Values.RthAltitude" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.RthAltitude)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.FenceReturnAltitude" Label="@L["ParameterSetEditor:FenceReturnAltitude"]" Unit="m"
+                            Hint="@(Type == PilotType.Guest
+                                      ? L["ParameterSetEditor:GuestFenceReturnHint", M(Values.AltitudeH - Values.ReleaseMarginM)]
+                                      : L["ParameterSetEditor:NotUsedByScript", L["ParameterSetEditor:AtMostGlobal", M(SafetyParameterLimits.FenceReturnAltitudeMin), M(Values.GlobalMaxAltitude)]])"
+                            @bind-Value="Values.FenceReturnAltitude" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.FenceReturnAltitude)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.TrackbackDistance" Label="@L["ParameterSetEditor:TrackbackDistance"]" Unit="m"
+                            Hint="@Between(SafetyParameterLimits.TrackbackMin, SafetyParameterLimits.TrackbackMax, "m")"
+                            @bind-Value="Values.TrackbackDistance" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.TrackbackDistance)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.SlowdownAltitude" Label="@L["ParameterSetEditor:SlowdownAltitude"]" Unit="m"
+                            Hint="@Between(SafetyParameterLimits.SlowdownAltitudeMin, SafetyParameterLimits.SlowdownAltitudeMax, "m")"
+                            @bind-Value="Values.SlowdownAltitude" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.SlowdownAltitude)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.LandingSpeedHigh" Label="@L["ParameterSetEditor:LandingSpeedHigh"]" Unit="m/s"
+                            Hint="@Between(SafetyParameterLimits.LandingSpeedHighMin, SafetyParameterLimits.LandingSpeedHighMax, "m/s")"
+                            @bind-Value="Values.LandingSpeedHigh" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.LandingSpeedHigh)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.LandingSpeedLow" Label="@L["ParameterSetEditor:LandingSpeedLow"]" Unit="m/s"
+                            Hint="@Between(SafetyParameterLimits.LandingSpeedLowMin, SafetyParameterLimits.LandingSpeedLowMax, "m/s")"
+                            @bind-Value="Values.LandingSpeedLow" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.LandingSpeedLow)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.FailsafeMinDistance" Label="@L["ParameterSetEditor:FailsafeMinDistance"]" Unit="m"
+                            Hint="@Between(SafetyParameterLimits.FailsafeMinDistanceMin, SafetyParameterLimits.FailsafeMinDistanceMax, "m")"
+                            @bind-Value="Values.FailsafeMinDistance" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.FailsafeMinDistance)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.GlobalMaxAltitude" Label="@L["ParameterSetEditor:GlobalMaxAltitude"]" Unit="m"
+                            Hint="@L["ParameterSetEditor:ShgmLimit", Between(SafetyParameterLimits.GlobalMaxAltitudeMin, SafetyParameterLimits.GlobalMaxAltitudeMax, "m")]"
+                            @bind-Value="Values.GlobalMaxAltitude" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.GlobalMaxAltitude)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.EasyMaxSpeed" Label="@L["ParameterSetEditor:EasyMaxSpeed"]" Unit="m/s"
+                            Hint="@Between(SafetyParameterLimits.EasyMaxSpeedMin, SafetyParameterLimits.EasyMaxSpeedMax, "m/s")"
+                            @bind-Value="Values.EasyMaxSpeed" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.EasyMaxSpeed)" ReadOnly="@(!Editable)" />
+            <ParameterField Field="@SafetyParameterFields.EasyMaxClimbRate" Label="@L["ParameterSetEditor:EasyMaxClimbRate"]" Unit="m/s"
+                            Hint="@Between(SafetyParameterLimits.EasyMaxClimbRateMin, SafetyParameterLimits.EasyMaxClimbRateMax, "m/s")"
+                            @bind-Value="Values.EasyMaxClimbRate" @bind-Value:after="ValidateAsync" Invalid="@IsInvalid(SafetyParameterFields.EasyMaxClimbRate)" ReadOnly="@(!Editable)" />
+        </div>
+    </div>
+
+    @if (!IsNew)
+    {
+        <div class="gs-grid gs-grid-2 gs-mt">
+            <div class="gs-card">
+                <h3>@L["ParameterSetEditor:Versions"]</h3>
+                <table class="gs-kv">
+                    @foreach (var version in Set!.Versions)
+                    {
+                        <tr>
+                            <td>
+                                <a class="gs-link" href="@($"/parameter-sets/{version.Id}")">v@(version.Version)</a>
+                                @if (version.Version == Set.LatestVersion)
+                                {
+                                    <span class="gs-tag ok">@L["ParameterSetEditor:Current"]</span>
+                                }
+                                @if (version.Id == Set.Id)
+                                {
+                                    <span class="gs-tag grey">@L["ParameterSetEditor:Viewing"]</span>
+                                }
+                            </td>
+                            <td>
+                                @GsFormat.DateTime(Local(version.CreatedAt)) · @(version.CreatedBy ?? "–")
+                                @if (version.ScriptCount > 0)
+                                {
+                                    <span class="gs-muted"> · @L["ParameterSetEditor:Scripts", version.ScriptCount]</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </table>
+            </div>
+            <div class="gs-card">
+                <h3>@L["ParameterSetEditor:AssignedPilots"]</h3>
+                <p>@(Set.AssignedPilots.Count == 0 ? L["ParameterSetEditor:NoPilots"] : string.Join(", ", Set.AssignedPilots))</p>
+                <div class="gs-hint">@L["ParameterSetEditor:PilotsFollow"]</div>
+            </div>
+        </div>
+    }
+}
+
+<GsModal Visible="@SuggestionOpen" Title="@L["SuggestK:Title"]" Wide="true">
+    @if (Suggestion != null)
+    {
+        @if (Suggestion.Median == null)
+        {
+            <div class="gs-result warn">
+                @L["SuggestK:TooFew", Suggestion.Flights.Count, Suggestion.DroneName, Suggestion.NominalCapacity, Suggestion.MinimumFlights, N(Values!.ReturnCostK)]
+            </div>
+        }
+        else
+        {
+            <p>@L["SuggestK:Basis", Suggestion.Flights.Count, Suggestion.DroneName, Suggestion.NominalCapacity]</p>
+            <div class="gs-grid gs-grid-2 gs-mb">
+                <div>
+                    <div class="gs-kpi-label">@L["SuggestK:Median"]</div>
+                    <div class="gs-kpi-value">@K(Suggestion.Median.Value) mAh/m</div>
+                </div>
+                <div>
+                    <div class="gs-kpi-label">@L["SuggestK:Range"]</div>
+                    <div class="gs-kpi-value gs-kpi-value-sm">@K(Suggestion.Min!.Value) – @K(Suggestion.Max!.Value)</div>
+                </div>
+            </div>
+        }
+        @if (Suggestion.Flights.Count > 0)
+        {
+            <table class="gs-table">
+                <thead>
+                    <tr>
+                        <th>@L["SuggestK:Flight"]</th>
+                        <th>@L["SuggestK:Date"]</th>
+                        <th>@L["SuggestK:Battery"]</th>
+                        <th>@L["SuggestK:K"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var flight in Suggestion.Flights)
+                    {
+                        <tr>
+                            <td><a href="@($"/flights/{flight.Number}")" target="_blank">#@flight.Number</a></td>
+                            <td>@GsFormat.DateTime(Local(flight.StartTime))</td>
+                            <td>@(flight.BatteryLabel ?? "–")</td>
+                            <td>@K(flight.ReturnCost)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+    <div class="gs-modal-actions">
+        <button type="button" class="gs-btn" @onclick="() => SuggestionOpen = false">@(Suggestion?.Median == null ? L["SuggestK:Close"] : L["Cancel"])</button>
+        @if (Suggestion?.Median != null)
+        {
+            <button type="button" class="gs-btn gs-btn-primary" @onclick="UseSuggestionAsync">@L["SuggestK:Use", K(Suggestion.Median.Value)]</button>
+        }
+    </div>
+</GsModal>

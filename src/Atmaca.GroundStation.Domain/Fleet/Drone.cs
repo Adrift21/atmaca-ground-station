@@ -17,7 +17,7 @@ public class Drone : FullAuditedAggregateRoot<Guid>
     /// <summary>Take-off weight in grams.</summary>
     public int TakeoffWeight { get; private set; }
 
-    /// <summary>INAV version flashed on the flight controller, e.g. "8.0".</summary>
+    /// <summary>INAV version flashed on the flight controller, e.g. "9.1.0".</summary>
     public string? FirmwareVersion { get; private set; }
 
     protected Drone()

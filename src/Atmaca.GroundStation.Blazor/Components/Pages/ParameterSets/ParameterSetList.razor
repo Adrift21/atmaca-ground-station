@@ -6,7 +6,10 @@
 @inject ISafetyParameterSetAppService ParameterSetAppService
 
 <div class="gs-toolbar">
-    <button type="button" class="gs-btn gs-btn-primary" disabled title="@L["ComingInStep", 6]">@L["ParameterSets:NewSet"]</button>
+    @if (CanEdit)
+    {
+        <a href="/parameter-sets/new" class="gs-btn gs-btn-primary">@L["ParameterSets:NewSet"]</a>
+    }
 </div>
 
 <div class="gs-card gs-card-table">
@@ -23,16 +26,22 @@
             </tr>
         </thead>
         <tbody>
+            @if (Sets.Count == 0)
+            {
+                <tr><td colspan="7" class="gs-muted">@L["ParameterSets:Empty"]</td></tr>
+            }
             @foreach (var set in Sets)
             {
-                <tr>
-                    <td><b>@set.Name</b></td>
+                <tr class="gs-row-link" @onclick="() => NavigationManager.NavigateTo(SetUrl(set))">
+                    <td><a href="@SetUrl(set)"><b>@set.Name</b></a></td>
                     <td><span class="gs-tag @(set.Type == PilotType.Owner ? "info" : "warn")">@L[$"Enum:PilotType.{set.Type}"]</span></td>
                     <td>v@(set.Version)</td>
                     <td>@(set.AssignedPilots.Count == 0 ? "–" : string.Join(", ", set.AssignedPilots))</td>
                     <td class="gs-muted">@KeyLimits(set)</td>
                     <td>@GsFormat.Date(Local(set.UpdatedAt))</td>
-                    <td><button type="button" class="gs-btn gs-btn-sm" disabled title="@L["ComingInStep", 6]">@L["ParameterSets:Script"]</button></td>
+                    <td @onclick:stopPropagation="true">
+                        <a href="@($"/parameter-sets/{set.Id}/script")" class="gs-btn gs-btn-sm">@L["ParameterSets:Script"]</a>
+                    </td>
                 </tr>
             }
         </tbody>
@@ -41,12 +50,16 @@
 
 @code {
     private IReadOnlyList<SafetyParameterSetListItemDto> Sets { get; set; } = [];
+    private bool CanEdit { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         SetPageHeader(L["Menu:SafetyParameters"], L["ParameterSets:Subtitle"]);
+        CanEdit = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.ParameterSets.Edit);
         Sets = (await ParameterSetAppService.GetListAsync()).Items;
     }
+
+    private static string SetUrl(SafetyParameterSetListItemDto set) => $"/parameter-sets/{set.Id}";
 
     // The owner flies with the fence off unless switched on (SC switch), so only the RTH altitude is key.
     private static string KeyLimits(SafetyParameterSetListItemDto set) => set.Type == PilotType.Owner

@@ -1,0 +1,117 @@
+# ATMACA configuration script - paste into the INAV CLI
+# Set: Owner - Field, v4, owner
+# Set saved: 2026-11-22 06:30 UTC by kaan
+# Target: INAV 9.1.x (template inav-9.1)
+# Logic conditions 20-56 (37 slots)
+# SHA-256 of the lines below this header:
+# 8eeac77e0eaf81c371c4c3e39a3d2009
+# 93cb05613b90ffaa0bb11d104c52bdd8
+#
+# --- channel map (check against the EdgeTX models) ---
+# CH1-4 AETR, CH6 SB (EASY low), CH7 SC,
+# CH8 SD (RTH high), CH9 SE (landing high)
+# --- return to home (UC-09) ---
+set nav_rth_altitude = 3000
+set nav_rth_alt_mode = AT_LEAST
+set nav_rth_climb_first = ON
+set nav_rth_trackback_mode = ON
+set nav_rth_trackback_distance = 300
+set nav_rth_allow_landing = ALWAYS
+# Also disarms after the descents in Easy mode below.
+set nav_disarm_on_landing = ON
+# --- landing: 1 m/s below 10 m ---
+set nav_land_slowdown_minalt = 1000
+set nav_land_minalt_vspd = 100
+set nav_land_maxalt_vspd = 200
+# --- failsafe: RTH, land within 5 m ---
+# Never DROP (NFR-R1); INAV's default near home is DROP.
+set failsafe_procedure = RTH
+set failsafe_min_distance = 500
+set failsafe_min_distance_procedure = LAND
+# --- limits: Easy mode, altitude ceiling, battery ---
+set nav_manual_speed = 500
+set nav_mc_manual_climb_rate = 200
+set nav_max_altitude = 12000
+set vbat_min_cell_voltage = 330
+# --- owner switch SC (CH7): ON / OFF / CANCEL ---
+# LC 20: SC low: fence on
+logic 20 1 -1 4 1 7 0 0 0
+# LC 21: SC high: CANCEL
+logic 21 1 -1 6 1 7 0 0 0
+# LC 22: not CANCEL (LC 21)
+logic 22 1 -1 12 4 21 0 0 0
+# --- owner fence: R 300 m, H 120 m, m 20 m ---
+# LC 23: home distance > 300 m
+logic 23 1 -1 2 2 1 0 300 0
+# LC 24: LC 23 for 1.0 s: horizontal breach
+logic 24 1 -1 48 4 23 0 1000 0
+# LC 25: home distance < 280 m
+logic 25 1 -1 3 2 1 0 280 0
+# LC 26: return latch: set by LC 24, reset by LC 25
+logic 26 1 20 13 4 24 4 25 0
+# LC 27: altitude > 120 m
+logic 27 1 -1 2 2 12 0 12000 0
+# LC 28: LC 27 for 1.0 s: altitude breach
+logic 28 1 -1 48 4 27 0 1000 0
+# LC 29: altitude < 100 m
+logic 29 1 -1 3 2 12 0 10000 0
+# LC 30: descent latch: set by LC 28, reset by LC 29
+logic 30 1 20 13 4 28 4 29 0
+# --- battery RTH: T(d) = 2250 - 0.9 x d mAh ---
+# LC 31: home distance x 900
+logic 31 1 -1 16 2 1 0 900 0
+# LC 32: return cost k x d [mAh] = LC 31 / 1000
+logic 32 1 -1 17 4 31 0 1000 0
+# LC 33: mAh drawn + LC 32
+logic 33 1 -1 14 2 7 4 32 0
+# LC 34: LC 33 > 2250: mAh drawn > T(d)
+logic 34 1 -1 2 4 33 0 2250 0
+# LC 35: LC 34 for 2.0 s: warning
+logic 35 1 -1 48 4 34 0 2000 0
+# LC 36: LC 35 for 5.0 s: battery RTH
+logic 36 1 -1 48 4 35 0 5000 0
+# LC 37: battery latch: set by LC 36
+logic 37 1 22 13 4 36 0 0 0
+# --- critical voltage: land in place below 3.3 V ---
+# LC 38: cell voltage measured (> 1.00 V)
+logic 38 1 -1 2 2 5 0 100 0
+# LC 39: cell voltage < 3.3 V
+logic 39 1 -1 3 2 5 0 330 0
+# LC 40: LC 38 and LC 39: critical
+logic 40 1 -1 7 4 38 4 39 0
+# LC 41: LC 40 for 5.0 s
+logic 41 1 -1 48 4 40 0 5000 0
+# LC 42: landing latch: set by LC 41
+logic 42 1 -1 13 4 41 0 0 0
+# --- landing button SE (CH9) ---
+# LC 43: SE: landing requested
+logic 43 1 -1 6 1 9 0 0 0
+# --- return: SD (CH8) on RTH ---
+# LC 44: LC 26 or LC 37: return needed
+logic 44 1 -1 8 4 26 4 37 0
+# LC 45: LC 42 or LC 43: landing
+logic 45 1 -1 8 4 42 4 43 0
+# LC 46: no landing (not LC 45)
+logic 46 1 -1 12 4 45 0 0 0
+# LC 47: LC 44 and LC 46: return
+logic 47 1 -1 7 4 44 4 46 0
+# LC 48: while LC 47: CH8 = 2000 (RTH)
+logic 48 1 47 38 0 8 0 2000 0
+# LC 49: while LC 45: CH8 = 1000 (no RTH)
+logic 49 1 45 38 0 8 0 1000 0
+# --- descent in place: Easy, throttle low ---
+# LC 50: LC 30 or LC 42: hold position
+logic 50 1 -1 8 4 30 4 42 0
+# LC 51: while LC 50: CH1 = 1500 (roll)
+logic 51 1 50 38 0 1 0 1500 0
+# LC 52: while LC 50: CH2 = 1500 (pitch)
+logic 52 1 50 38 0 2 0 1500 0
+# LC 53: LC 50 or LC 43: descend
+logic 53 1 -1 8 4 50 4 43 0
+# LC 54: while LC 53: CH6 = 1000 (EASY)
+logic 54 1 53 38 0 6 0 1000 0
+# LC 55: LC 53 and altitude hold active
+logic 55 1 -1 7 4 53 2 19 0
+# LC 56: while LC 55: CH3 = 1000 (descend)
+logic 56 1 55 38 0 3 0 1000 0
+save

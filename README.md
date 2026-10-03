@@ -98,6 +98,41 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   ApexCharts kullanılmadı: artık açık kaynak değil (gelir/bütçe sınırlı topluluk lisansı, ürüne gömmek için ücretli
   OEM lisansı), bu da NFR-L6 ile çelişir.
 
+## Güvenlik parametre setleri ve INAV script'i (UC-23, UC-24)
+- **Safety Parameters** → set aç / “+ New set” / “Copy”. Her kayıt yeni bir **sürüm** olur, eski sürümler salt
+  okunurdur; yalnız son sürüm düzenlenir. Sete atanmış pilotlar yeni sürüme taşınır. Kopya, kaydedilene kadar
+  saklanmaz (SCN-07).
+- Doğrulama her değişiklikte ve kayıtta çalışır; ihlal edilen alan kırmızı olur, mesaj alanı, aralığı ve kuralı
+  söyler (NFR-U6). Kurallar: `Domain/ParameterSets/SafetyParameterSetValidator.cs`, aralıklar:
+  `Domain.Shared/ParameterSets/SafetyParameterLimits.cs`.
+- **Suggest k**: aynı drone ve aynı nominal kapasiteli bataryayla uçulmuş, analizde RTH dönüş maliyeti (k) ölçülmüş
+  uçuşların medyanı; 3'ten az uçuş varsa önerilmez (23.0.E2).
+- **Generate script**: INAV sürümü + ilk boş logic slot seçilir, set yeniden doğrulanır, sürüme ait şablon
+  uygulanır, script kaydedilir (kim/ne zaman), kopyalanır veya `.txt` indirilir; “Show differences” bir önceki
+  script'le farkı gösterir. Aynı set sürümü + firmware + slot her zaman bayt bayt aynı script'i üretir (NFR-R9),
+  bu yüzden başlıkta üretim zamanı değil, set sürümünün kaydedildiği zaman ve kişi yazar; aynı script ikinci kez
+  kaydedilmez.
+- Şablonlar sürüme özeldir (NFR-S2): şimdilik yalnız **INAV 9.1.x** (`Domain/ParameterSets/Scripts/Inav91ScriptTemplate.cs`).
+  Ayar adları, birimleri, sınırları ve logic-condition kimlikleri INAV 9.1.0 kaynaklarından doğrulandı
+  (`docs/inav-notes.md`). Yeni sürüm = yeni şablon sınıfı + golden-file testi.
+  - Çit (UC-12): R aşımı 1 s sürerse RTH kanalı (CH8) 2000 µs'e zorlanır, R − m içinde bırakılır; H aşımında drone
+    Easy modda çubuklar ortada, gaz düşük tutularak olduğu yerde alçalır ve H − m altında bırakılır.
+  - Batarya (UC-11): mAh + k·d > C(1 − r) − L ise 2 s onay + 5 s uyarıdan sonra kilit; eve dönerken de sürer.
+    Kritik hücre voltajı 5 s sürerse olduğu yerde iner (dönüşlerden ve RTH anahtarından önce gelir, NFR-R2).
+  - İniş düğmesi SE (UC-08): INAV 9.1'de iniş modu olmadığı için script'te; otomatik dönüşü durdurur, iptal edilince
+    dönüş devam eder. İnişler Easy modun tırmanma/alçalma sınırıyla yapılır; yere değince iniş algılayıcısı disarm eder.
+  - Misafir setinde SC anahtarı yok sayılır (çit ve batarya dönüşü kapatılamaz, NFR-R5); sahip setinde SC:
+    FENCE ON / OFF / CANCEL (UC-13). Kanal haritası script'in başında ve sayfasında yazar.
+  - INAV'da tek RTH irtifası var: misafir setinde tüm dönüşler fence-return irtifasında uçar, sahip setinde çit dönüşü
+    RTH irtifasında. **RAD'den sapmalar** (bu ve diğer adımlar): `docs/rad-deviations.md`.
+- Testler: `Domain.Tests/ParameterSets` – kurallar, golden dosyalar (`Scripts/Golden/inav-9.1/*.txt`),
+  CLI kısıtları (ASCII, satır ≤ 63 karakter: INAV CLI 64 karakterden sonrasını atar), INAV 9.1 ayar sınırları ve
+  `InavLogicSimulator` ile çit, batarya, kritik voltaj, iniş düğmesi ve iptal senaryoları. Golden dosyayı bilerek değiştirmek için:
+  `ATMACA_UPDATE_GOLDEN=1 dotnet test test/Atmaca.GroundStation.Domain.Tests` ve farkı inceleyin.
+- **SITL kontrolü** (`tools/sitl_paste.py`): INAV Configurator paketindeki `inav_SITL.exe` çalıştırılır, script
+  CLI'a yapıştırılır, `logic`/`get` ile geri okunur. Golden script'ler INAV 9.1.0 SITL'de hatasız kabul edildi
+  (kaydet + yeniden başlat dahil). Uçuş davranışı yine de pervanesiz tezgâh testinde doğrulanmalı (NFR-R7).
+
 ## Hesaplar, roller, pilotlar
 - İki rol: **Administrator** (ABP'nin `admin` rolü, tüm izinler) ve **Analyst** (uçuşlar, analiz, oturumlar, dışa aktarma;
   parametre setleri salt okunur). İzinler `Domain.Shared/Permissions/GroundStationPermissions.cs` içinde.

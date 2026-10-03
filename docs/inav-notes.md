@@ -42,3 +42,54 @@ Source: https://github.com/iNavFlight/inav/releases/tag/8.0.0
 - Decoder: https://github.com/iNavFlight/blackbox-tools (`blackbox_decode`, outputs CSV + GPS CSV/GPX, `--merge-gps`, `--index`)
 - 16 MB fills up faster at high logging rates: test once on the bench how many MB one minute uses at the chosen
   logging rate, then download and erase the flash after every session.
+
+## INAV 9.1 – verified for the script template `inav-9.1` (October 2026)
+Sources: tag `9.1.0` of https://github.com/iNavFlight/inav (`src/main/fc/settings.yaml`,
+`src/main/programming/logic_condition.h/.c`, `src/main/fc/cli.c`, `src/main/fc/fc_core.c`) and INAV SITL 9.1.0
+(from INAV Configurator 9.1.1). Latest stable release at that time: 9.1.0 (9.0.1 before it, 10.0.0 in RC).
+GEPRCF405 is a target of 8.0.1, 9.0.1, 9.1.0 and 10.0.0-rc2 (`inav_9.1.0_GEPRCF405.hex`).
+
+- **CLI input**: at most 64 characters per line (`cliBuffer[64]`); further characters and everything outside
+  printable ASCII are dropped silently. Everything from `#` is a comment. → script lines are ASCII, ≤ 63 characters,
+  comments on lines of their own.
+- `logic <i> <enabled> <activator> <op> <A type> <A value> <B type> <B value> <flags>`: i 0–63
+  (`MAX_LOGIC_CONDITIONS` 64), activator −1 … 63, values ±1 000 000, flags 0–255.
+- Operand types (source enum; **the documentation table numbers them wrongly**): 0 value, 1 RC channel (1-based),
+  2 flight, 3 flight mode, 4 logic condition, 5 GVAR, 6 programming PID, 7 waypoints.
+- Operations used: 2 `>`, 3 `<`, 4 low (< 1333), 6 high (> 1666), 7 AND, 8 OR, 12 NOT, 13 sticky (A sets, B resets,
+  A wins), 14 add, 16 multiply, 17 divide (integer; B = 0 returns A), 38 override RC channel (A = channel, B = µs),
+  48 delay (true once A has been true for B ms; reset when A is false).
+- Flight operands used: 1 home distance [m], 5 average cell voltage [0.01 V] (`getBatteryAverageCellVoltage`;
+  the header comment "V / 10" is wrong; 0 without a detected cell count), 7 mAh drawn, 12 altitude above home [cm],
+  19 "is altitude control" (navigation state has `NAV_CTL_ALT`: altitude hold, position hold, RTH …).
+- RC overrides (op 38) act through `rxGetChannelValue()` (`rx.c`), which the flight modes (`rc_modes.c`), the
+  throttle and stick handling (`rc_controls.c`), the landing detector and the failsafe stick check use. So an
+  override of the mode switch selects a mode, and an override of the throttle is a climb-rate command in altitude
+  hold (`navigation_multicopter.c`: full low stick = −`nav_mc_manual_climb_rate`; the rate in between depends on
+  the throttle mid-point / hover throttle, so it cannot be predicted by the ground station).
+- Landing detector (`navigation.c`, `navigation_multicopter.c`): also active in non-autonomous modes while the
+  throttle stick is low; on touchdown it disarms if `nav_disarm_on_landing` is ON (not during failsafe).
+- Runtime (`logic_condition.c`): all slots every cycle in index order; a slot whose activator is false gets the
+  value 0; RC overrides are cleared at the start of every cycle and set again by an active override LC;
+  `logicConditionReset()` on arm and disarm (`fc_core.c`) clears all values, latches and timers.
+- No LAND box exists among the flight modes (`rc_modes.h`). "Land in place" is therefore realised by forcing Easy
+  mode (altitude hold) and a low throttle; the landing detector then disarms (see above).
+- Settings used (unit, limits): `nav_rth_altitude` cm ≤ 65000; `nav_rth_alt_mode` CURRENT|EXTRA|FIXED|MAX|AT_LEAST;
+  `nav_rth_climb_first` OFF|ON|ON_FW_SPIRAL; `nav_rth_trackback_mode` OFF|ON|FS; `nav_rth_trackback_distance`
+  m 50–2000; `nav_rth_allow_landing` NEVER|ALWAYS|FS_ONLY; `nav_disarm_on_landing` OFF|ON;
+  `nav_land_slowdown_minalt` cm 50–1000; `nav_land_minalt_vspd` cm/s 50–500; `nav_land_maxalt_vspd` cm/s 100–2000;
+  `failsafe_procedure` LAND|DROP|RTH|NONE (default LAND); `failsafe_min_distance` cm 0–65000;
+  `failsafe_min_distance_procedure` (default **DROP** → the script sets LAND); `nav_manual_speed` cm/s 10–2000;
+  `nav_mc_manual_climb_rate` cm/s 10–2000 (**`nav_manual_climb_rate` of the mock-up does not exist**: the SITL CLI
+  answers "Invalid name"); `nav_max_altitude` cm 0–65000 (all NAV modes incl. altitude hold, 0 = off);
+  `vbat_min_cell_voltage` 0.01 V 100–500.
+- SITL check (`tools/sitl_paste.py`): the golden scripts of the guest and owner sets were accepted without an
+  error, `logic` printed the same 34 / 37 conditions and every setting read back with its value, also after `save`
+  and reboot. A negative control (`nav_manual_climb_rate`, slot 64, an unknown table value) was rejected.
+
+### ATMACA channel map assumed by the template (check against the EdgeTX models)
+CH1–CH4 = AETR sticks (INAV default map), CH5 = SA arm (ExpressLRS), CH6 = SB (EASY low / NORMAL / SPORT; EASY must
+select angle + position and altitude hold), CH7 = SC (FENCE ON low / FENCE OFF mid / CANCEL high), CH8 = SD (NAV RTH
+active for 2000 µs), CH9 = SE (one-button landing, held high by the EdgeTX model while a landing is requested).
+The guest template ignores SC, so the fence and battery return cannot be switched off from the transmitter
+(NFR-R5). Deviations from the RAD caused by INAV 9.1: `docs/rad-deviations.md`.

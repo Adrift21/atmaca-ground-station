@@ -1,0 +1,190 @@
+@page "/parameter-sets/{SetId:guid}/script"
+@attribute [Authorize(GroundStationPermissions.ParameterSets.Default)]
+@inherits GroundStationPageBase
+@using Atmaca.GroundStation.ParameterSets
+
+@* Generated configuration script (UC-24, SCN-07, mock-up "Generated script"). *@
+
+@if (Options == null)
+{
+    <div class="gs-card gs-muted">…</div>
+}
+else
+{
+    <div class="gs-editor-head">
+        <div class="gs-editor-title">
+            <h2>@Options.SetName · @L["Script:Version", Options.SetVersion]</h2>
+            <div class="gs-muted">@L[$"Enum:PilotType.{Options.SetType}"]</div>
+        </div>
+        <div class="gs-editor-actions">
+            <a href="@($"/parameter-sets/{SetId}")" class="gs-btn">@L["Script:BackToSet"]</a>
+        </div>
+    </div>
+
+    <div class="gs-script-layout">
+        <div class="gs-script-main">
+            <div class="gs-card">
+                <h3>@L["Script:Generate"]</h3>
+                <p class="gs-hint">@L["Script:GenerateHint"]</p>
+                @if (Options.Violations.Count > 0)
+                {
+                    <div class="gs-error-box" role="alert">
+                        <b>@L["Script:SetInvalid"]</b>
+                        <ul>
+                            @foreach (var violation in Options.Violations)
+                            {
+                                <li>@violation.Message</li>
+                            }
+                        </ul>
+                    </div>
+                }
+                <FormErrors Errors="Errors" />
+                <div class="gs-filter-bar">
+                    <div class="gs-field gs-w-170">
+                        <label for="script-firmware">@L["Script:Firmware"]</label>
+                        <select id="script-firmware" class="gs-input" @bind="FirmwareSeries">
+                            @foreach (var template in Options.Templates)
+                            {
+                                <option value="@template.FirmwareSeries">@template.DisplayName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="gs-field gs-w-200">
+                        <label for="script-drone">@L["Script:Drone"]</label>
+                        <select id="script-drone" class="gs-input" @bind="DroneId">
+                            @foreach (var drone in Options.Drones)
+                            {
+                                <option value="@drone.Id">@drone.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="gs-field gs-w-150">
+                        <label for="script-slot">@L["Script:FirstSlot"]</label>
+                        <input id="script-slot" type="number" min="0" max="63" step="1" class="gs-input" @bind="FirstSlot" />
+                    </div>
+                    <div class="gs-field">
+                        <label>&nbsp;</label>
+                        @if (CanGenerate)
+                        {
+                            <button type="button" class="gs-btn gs-btn-primary" disabled="@(Busy || Options.Violations.Count > 0 || Options.Drones.Count == 0)"
+                                    @onclick="GenerateAsync">@L["Script:Generate"]</button>
+                        }
+                    </div>
+                </div>
+                @if (SelectedTemplate != null)
+                {
+                    <div class="gs-hint">@L["Script:SlotsNeeded", SelectedTemplate.SlotCount, FirstSlot, FirstSlot + SelectedTemplate.SlotCount - 1, SelectedTemplate.MaxLogicConditions - 1]</div>
+                }
+                @if (DroneFirmwareNote != null)
+                {
+                    <div class="gs-result warn">@DroneFirmwareNote</div>
+                }
+                @if (!CanGenerate)
+                {
+                    <div class="gs-hint gs-mt">@L["Script:NoPermission"]</div>
+                }
+            </div>
+
+            @if (Script != null)
+            {
+                <div class="gs-card">
+                    <div class="gs-script-head">
+                        <div>
+                            <b>@Script.SetName · @L["Script:Version", Script.SetVersion]</b>
+                            <span class="gs-tag @(Script.HashVerified ? "ok" : "bad")">@(Script.HashVerified ? L["Script:HashVerified"] : L["Script:HashMismatch"])</span>
+                            <span class="gs-muted">@L["Script:Target", Script.Firmware, Script.FirstSlot, Script.LastSlot, Script.SlotCount]</span>
+                            <div class="gs-hint">
+                                @(JustGenerated == true && !Script.IsNew
+                                    ? L["Script:AlreadyRecorded", GsFormat.DateTime(Local(Script.GeneratedAt)), Script.GeneratedBy ?? "–"]
+                                    : L["Script:Generated", GsFormat.DateTime(Local(Script.GeneratedAt)), Script.GeneratedBy ?? "–"])
+                            </div>
+                        </div>
+                        <div class="gs-editor-actions">
+                            <button type="button" class="gs-btn gs-btn-sm" @onclick="ToggleDiffAsync">@(Diff == null ? L["Script:ShowDifferences"] : L["Script:HideDifferences"])</button>
+                            <button type="button" class="gs-btn gs-btn-sm" @onclick="CopyAsync">@(Copied ? L["Script:Copied"] : L["Script:Copy"])</button>
+                            <a class="gs-btn gs-btn-sm gs-btn-primary" href="@($"api/app/configuration-script/{Script.Id}/file")" target="_blank">@L["Script:Download"]</a>
+                        </div>
+                    </div>
+
+                    @if (DiffMessage != null)
+                    {
+                        <div class="gs-result">@DiffMessage</div>
+                    }
+                    @if (Diff != null)
+                    {
+                        @* One block per line: Razor drops the line feed at the end of a span. *@
+                        <pre class="gs-script gs-script-diff">@foreach (var line in Diff.Lines)
+                        {
+                            <span class="@DiffCss(line.Kind)">@line.Kind @line.Text</span>
+                        }</pre>
+                    }
+                    else
+                    {
+                        <pre class="gs-script">@foreach (var line in ScriptLines)
+                        {
+                            <span class="@LineCss(line)">@line</span>
+                        }</pre>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="gs-script-side">
+            @if (Script != null)
+            {
+                <div class="gs-card">
+                    <h3>@L["Script:Explained"]</h3>
+                    @if (Script.Explanations.Count == 0)
+                    {
+                        <div class="gs-muted">@L["Script:NoExplanations"]</div>
+                    }
+                    <table class="gs-kv gs-explanations">
+                        @foreach (var explanation in Script.Explanations)
+                        {
+                            <tr><td>LC @explanation.Slot</td><td>@explanation.Text</td></tr>
+                        }
+                    </table>
+                </div>
+
+                @if (Script.Notes.Count > 0)
+                {
+                    <div class="gs-card">
+                        <h3>@L["Script:Notes"]</h3>
+                        <ul class="gs-notes">
+                            @foreach (var note in Script.Notes)
+                            {
+                                <li>@note</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <div class="gs-card">
+                    <h3>@L["Script:NextSteps"]</h3>
+                    <ol class="gs-notes">
+                        <li>@L["Script:Step1"]</li>
+                        <li>@L["Script:Step2"]</li>
+                        <li>@L["Script:Step3"]</li>
+                    </ol>
+                </div>
+            }
+
+            <div class="gs-card">
+                <h3>@L["Script:History"]</h3>
+                @if (Options.Scripts.Count == 0)
+                {
+                    <div class="gs-muted">@L["Script:NoScripts"]</div>
+                }
+                <table class="gs-kv">
+                    @foreach (var item in Options.Scripts)
+                    {
+                        <tr class="@(Script?.Id == item.Id ? "gs-row-current" : null)">
+                            <td><a class="gs-link" href="@($"/parameter-sets/{SetId}/script?script={item.Id}")">@L["Script:Version", item.SetVersion] · @item.Firmware</a></td>
+                            <td>@GsFormat.DateTime(Local(item.GeneratedAt)) · @(item.GeneratedBy ?? "–") · LC @item.FirstSlot · @item.Hash[..8]</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        </div>
+    </div>
+}

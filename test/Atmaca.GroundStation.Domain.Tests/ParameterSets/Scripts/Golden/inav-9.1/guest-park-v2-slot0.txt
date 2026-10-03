@@ -1,0 +1,111 @@
+# ATMACA configuration script - paste into the INAV CLI
+# Set: Guest - Park, v2, guest
+# Set saved: 2026-11-26 16:45 UTC by kaan
+# Target: INAV 9.1.x (template inav-9.1)
+# Logic conditions 0-33 (34 slots)
+# SHA-256 of the lines below this header:
+# 6f2c1de3bb7996c8a33c09c2b16c392a
+# 81f5fe553d39521286d91349d44339fe
+#
+# --- channel map (check against the EdgeTX models) ---
+# CH1-4 AETR, CH6 SB (EASY low), CH7 SC,
+# CH8 SD (RTH high), CH9 SE (landing high)
+# --- return to home (UC-09) ---
+# Guest: every return flies at the fence-return altitude.
+set nav_rth_altitude = 1200
+set nav_rth_alt_mode = FIXED
+set nav_rth_climb_first = ON
+set nav_rth_trackback_mode = ON
+set nav_rth_trackback_distance = 300
+set nav_rth_allow_landing = ALWAYS
+# Also disarms after the descents in Easy mode below.
+set nav_disarm_on_landing = ON
+# --- landing: 1 m/s below 10 m ---
+set nav_land_slowdown_minalt = 1000
+set nav_land_minalt_vspd = 100
+set nav_land_maxalt_vspd = 200
+# --- failsafe: RTH, land within 5 m ---
+# Never DROP (NFR-R1); INAV's default near home is DROP.
+set failsafe_procedure = RTH
+set failsafe_min_distance = 500
+set failsafe_min_distance_procedure = LAND
+# --- limits: Easy mode, altitude ceiling, battery ---
+set nav_manual_speed = 500
+set nav_mc_manual_climb_rate = 200
+set nav_max_altitude = 12000
+set vbat_min_cell_voltage = 330
+# --- guest fence: R 50 m, H 30 m, m 15 m ---
+# LC 0: home distance > 50 m
+logic 0 1 -1 2 2 1 0 50 0
+# LC 1: LC 0 for 1.0 s: horizontal breach
+logic 1 1 -1 48 4 0 0 1000 0
+# LC 2: home distance < 35 m
+logic 2 1 -1 3 2 1 0 35 0
+# LC 3: return latch: set by LC 1, reset by LC 2
+logic 3 1 -1 13 4 1 4 2 0
+# LC 4: altitude > 30 m
+logic 4 1 -1 2 2 12 0 3000 0
+# LC 5: LC 4 for 1.0 s: altitude breach
+logic 5 1 -1 48 4 4 0 1000 0
+# LC 6: altitude < 15 m
+logic 6 1 -1 3 2 12 0 1500 0
+# LC 7: descent latch: set by LC 5, reset by LC 6
+logic 7 1 -1 13 4 5 4 6 0
+# --- battery RTH: T(d) = 2250 - 0.9 x d mAh ---
+# LC 8: home distance x 900
+logic 8 1 -1 16 2 1 0 900 0
+# LC 9: return cost k x d [mAh] = LC 8 / 1000
+logic 9 1 -1 17 4 8 0 1000 0
+# LC 10: mAh drawn + LC 9
+logic 10 1 -1 14 2 7 4 9 0
+# LC 11: LC 10 > 2250: mAh drawn > T(d)
+logic 11 1 -1 2 4 10 0 2250 0
+# LC 12: LC 11 for 2.0 s: warning
+logic 12 1 -1 48 4 11 0 2000 0
+# LC 13: LC 12 for 5.0 s: battery RTH
+logic 13 1 -1 48 4 12 0 5000 0
+# LC 14: battery latch: set by LC 13
+logic 14 1 -1 13 4 13 0 0 0
+# --- critical voltage: land in place below 3.3 V ---
+# LC 15: cell voltage measured (> 1.00 V)
+logic 15 1 -1 2 2 5 0 100 0
+# LC 16: cell voltage < 3.3 V
+logic 16 1 -1 3 2 5 0 330 0
+# LC 17: LC 15 and LC 16: critical
+logic 17 1 -1 7 4 15 4 16 0
+# LC 18: LC 17 for 5.0 s
+logic 18 1 -1 48 4 17 0 5000 0
+# LC 19: landing latch: set by LC 18
+logic 19 1 -1 13 4 18 0 0 0
+# --- landing button SE (CH9) ---
+# LC 20: SE: landing requested
+logic 20 1 -1 6 1 9 0 0 0
+# --- return: SD (CH8) on RTH ---
+# LC 21: LC 3 or LC 14: return needed
+logic 21 1 -1 8 4 3 4 14 0
+# LC 22: LC 19 or LC 20: landing
+logic 22 1 -1 8 4 19 4 20 0
+# LC 23: no landing (not LC 22)
+logic 23 1 -1 12 4 22 0 0 0
+# LC 24: LC 21 and LC 23: return
+logic 24 1 -1 7 4 21 4 23 0
+# LC 25: while LC 24: CH8 = 2000 (RTH)
+logic 25 1 24 38 0 8 0 2000 0
+# LC 26: while LC 22: CH8 = 1000 (no RTH)
+logic 26 1 22 38 0 8 0 1000 0
+# --- descent in place: Easy, throttle low ---
+# LC 27: LC 7 or LC 19: hold position
+logic 27 1 -1 8 4 7 4 19 0
+# LC 28: while LC 27: CH1 = 1500 (roll)
+logic 28 1 27 38 0 1 0 1500 0
+# LC 29: while LC 27: CH2 = 1500 (pitch)
+logic 29 1 27 38 0 2 0 1500 0
+# LC 30: LC 27 or LC 20: descend
+logic 30 1 -1 8 4 27 4 20 0
+# LC 31: while LC 30: CH6 = 1000 (EASY)
+logic 31 1 30 38 0 6 0 1000 0
+# LC 32: LC 30 and altitude hold active
+logic 32 1 -1 7 4 30 2 19 0
+# LC 33: while LC 32: CH3 = 1000 (descend)
+logic 33 1 32 38 0 3 0 1000 0
+save

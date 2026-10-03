@@ -23,12 +23,12 @@ public class FlightLogStatusTests
         var log = NewLog();
 
         log.StartDecoding();
-        log.StartAnalysing("8.0", 0);
+        log.StartAnalysing("9.1.0", 0);
         log.CompleteAnalysis();
 
         log.Status.ShouldBe(FlightLogStatus.Analyzed);
         log.StatusMessage.ShouldBeNull();
-        log.FirmwareVersion.ShouldBe("8.0");
+        log.FirmwareVersion.ShouldBe("9.1.0");
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class FlightLogStatusTests
         var log = NewLog();
 
         log.StartDecoding();
-        log.StartAnalysing("8.0", 3.4);
+        log.StartAnalysing("9.1.0", 3.4);
         log.CompleteAnalysis("3.4 % of the frames could not be decoded.");
 
         log.Status.ShouldBe(FlightLogStatus.AnalyzedWithWarnings);
@@ -50,7 +50,7 @@ public class FlightLogStatusTests
     {
         var log = NewLog();
         log.StartDecoding();
-        log.StartAnalysing("8.0", 0);
+        log.StartAnalysing("9.1.0", 0);
         log.AddFlight(Guid.NewGuid(), 1, 1, Guid.NewGuid(), DateTime.UtcNow, new HomePoint(41.17, 29.6, 0));
         log.CompleteAnalysis();
 
@@ -77,7 +77,7 @@ public class FlightLogStatusTests
         }
         else
         {
-            log.StartAnalysing("8.0", 0);
+            log.StartAnalysing("9.1.0", 0);
             log.CompleteAnalysis(finalStatus == FlightLogStatus.AnalyzedWithWarnings ? "warning" : null);
         }
 
@@ -92,7 +92,7 @@ public class FlightLogStatusTests
     {
         var log = NewLog();
 
-        var exception = Should.Throw<BusinessException>(() => log.StartAnalysing("8.0", 0));
+        var exception = Should.Throw<BusinessException>(() => log.StartAnalysing("9.1.0", 0));
 
         exception.Code.ShouldBe(GroundStationDomainErrorCodes.FlightLogInvalidStatusTransition);
     }

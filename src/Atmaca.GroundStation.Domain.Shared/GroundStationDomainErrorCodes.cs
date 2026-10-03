@@ -31,4 +31,18 @@ public static class GroundStationDomainErrorCodes
     public const string PilotGuestNeedsGuestProfile = "GroundStation:Pilot:GuestNeedsGuestProfile";
 
     public const string PilotErased = "GroundStation:Pilot:Erased";
+
+    /// <summary>UC-23 exception 23.0.E1; the violated rules are in the data ("Violations").</summary>
+    public const string ParameterSetInvalid = "GroundStation:ParameterSet:Invalid";
+
+    /// <summary>UC-23 POST-1: earlier versions remain read-only.</summary>
+    public const string ParameterSetNotLatest = "GroundStation:ParameterSet:NotLatest";
+
+    public const string ParameterSetNameExists = "GroundStation:ParameterSet:NameExists";
+
+    /// <summary>UC-24 exception 24.0.E1.</summary>
+    public const string ScriptFirmwareUnsupported = "GroundStation:Script:FirmwareUnsupported";
+
+    /// <summary>UC-24 exception 24.0.E2.</summary>
+    public const string ScriptNotEnoughSlots = "GroundStation:Script:NotEnoughSlots";
 }

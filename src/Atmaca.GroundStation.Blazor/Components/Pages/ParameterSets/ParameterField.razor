@@ -1,0 +1,46 @@
+@inherits GroundStationComponentBase
+
+@* One row of the parameter editor (mock-up "Safety parameter set"): label, value with unit, allowed range. *@
+<div class="gs-param @(Invalid ? "invalid" : null)">
+    <label for="@InputId">@Label</label>
+    <div class="gs-param-value">
+        <input id="@InputId" type="number" step="any" class="gs-input" readonly="@ReadOnly" aria-invalid="@(Invalid ? "true" : "false")"
+               value="@Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="OnChangeAsync" />
+        <span class="gs-param-unit">@Unit</span>
+    </div>
+    <div class="gs-hint">@Extra @Hint</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Field { get; set; } = null!;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+
+    [Parameter] public string? Unit { get; set; }
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter] public double Value { get; set; }
+
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+
+    [Parameter] public bool Invalid { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    /// <summary>Optional content in front of the hint, e.g. the "Suggest k" button.</summary>
+    [Parameter] public RenderFragment? Extra { get; set; }
+
+    private string InputId => "param-" + Field;
+
+    private async Task OnChangeAsync(ChangeEventArgs e)
+    {
+        // An empty or unreadable entry counts as NaN, which every range rule rejects with its message.
+        var value = double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : double.NaN;
+        Value = value;
+        await ValueChanged.InvokeAsync(value);
+    }
+}
