@@ -35,14 +35,24 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 ARG ABP_CLI_VERSION=3.0.6
 RUN dotnet tool install --global Volo.Abp.Studio.Cli --version ${ABP_CLI_VERSION}
 ENV PATH="${PATH}:/root/.dotnet/tools"
+# The first start of the CLI downloads its extensions and then restarts itself in a new process, whose work is lost
+# when the build step ends. So it is started once here, and install-libs below runs with the extensions in place.
+RUN abp help > /dev/null 2>&1 || true
 
 WORKDIR /src
 COPY . .
+# Without wwwroot/libs ABP answers every request with an error page, so the build fails when a library is missing
+# (one of ABP's own and the two of the flight analysis page).
 RUN --mount=type=cache,id=atmaca-yarn,target=/usr/local/share/.cache/yarn \
-    cd src/Atmaca.GroundStation.Blazor && abp install-libs
+    cd src/Atmaca.GroundStation.Blazor \
+    && abp install-libs \
+    && test -f wwwroot/libs/abp/core/abp.js \
+    && test -f wwwroot/libs/leaflet/leaflet.js \
+    && test -f wwwroot/libs/uplot/uPlot.iife.min.js
 RUN --mount=type=cache,id=atmaca-nuget,target=/root/.nuget/packages \
     dotnet publish src/Atmaca.GroundStation.Blazor -c Release -o /out/app \
-    && dotnet publish src/Atmaca.GroundStation.DbMigrator -c Release -o /out/migrator
+    && dotnet publish src/Atmaca.GroundStation.DbMigrator -c Release -o /out/migrator \
+    && test -f /out/app/wwwroot/libs/leaflet/leaflet.js
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Database migrator (one-shot service "migrator")

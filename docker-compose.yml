@@ -14,8 +14,9 @@ x-logging: &logging
     max-size: "10m"
     max-file: "5"
 
+# GSS (Kerberos) is not used; disabling it stops Npgsql from looking for the Kerberos library the image does not have.
 x-database: &database
-  ConnectionStrings__Default: "Host=db;Port=5432;Database=atmaca;Username=atmaca;Password=${POSTGRES_PASSWORD:?run etc/docker/new-env.sh first}"
+  ConnectionStrings__Default: "Host=db;Port=5432;Database=atmaca;Username=atmaca;Password=${POSTGRES_PASSWORD:?run etc/docker/new-env.sh first};GSS Encryption Mode=Disable"
 
 services:
   db:
@@ -62,6 +63,8 @@ services:
       App__SelfUrl: https://${SITE_ADDRESS:-localhost}
       App__RedirectAllowedUrls: https://${SITE_ADDRESS:-localhost}
       App__DisablePII: "true"
+      # The health page (/health-ui) polls the app itself; the listen address [::]:8080 cannot be called
+      App__HealthUiCheckUrl: http://localhost:8080/health-status
       AuthServer__Authority: https://${SITE_ADDRESS:-localhost}
       AuthServer__RequireHttpsMetadata: "false"
       AuthServer__CertificatePath: /var/lib/atmaca/keys/openiddict.pfx
@@ -131,8 +134,9 @@ services:
       timeout: 30s
       start_period: 15m
     depends_on:
-      db:
-        condition: service_healthy
+      # The first backup of a new installation then contains the migrated schema
+      migrator:
+        condition: service_completed_successfully
     logging: *logging
 
 volumes:
