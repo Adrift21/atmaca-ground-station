@@ -26,8 +26,8 @@ The backups are a folder of the repository checkout (`./backups`, ignored by Git
 - Docker Engine with the Compose plugin (`docker compose version` ≥ 2.20): https://docs.docker.com/engine/install/
 - A DNS name pointing to the VM (for the Let's Encrypt certificate). Firewall: allow 22 (SSH), 80 and 443 (TCP, and
   443/UDP for HTTP/3) only.
-- KVKK (NFR-L5): the database holds personal data (names, flight locations and times). Prefer a provider region in
-  Turkey; storing the data abroad is a cross-border transfer and needs a decision of the team (and the consent text).
+- **Location: a data centre in Turkey** (decision K7, NFR-L5). The database holds personal data (names, flight locations
+  and times); a server abroad would be a transfer of personal data abroad under KVKK.
 
 ## First installation
 
@@ -81,30 +81,83 @@ original log files) and `SHA256SUMS`. Folders older than `BACKUP_KEEP_DAYS` days
 "unhealthy" when the newest backup is older than 26 hours.
 
 ```sh
-docker compose run --rm backup now            # backup now
-docker compose run --rm backup list           # backups, newest first
-docker compose run --rm backup restore-test   # restore test of the newest backup (or: restore-test <name>)
+docker compose run --rm --no-deps backup now            # backup now
+docker compose run --rm --no-deps backup list           # backups, newest first
+docker compose run --rm --no-deps backup restore-test   # restore test of the newest backup (or: restore-test <name>)
 ```
+
+(`--no-deps`: the database is already running; without it Compose would also run the migrator again.)
 
 **Restore test** (required once before the final demonstration): checks the checksums, restores the dump into a scratch
 database `atmaca_restore_test`, prints the latest migration and the row counts of the main tables, and checks that
 every original log file the database refers to is in the archive. The live data is not touched; the scratch database
 is dropped afterwards. Record the date and output of the test for the report. CI runs the same test on every push.
 
-**Off-site copy:** the backups are on the same VM as the data and are lost with it. Copy them regularly to another
-machine, e.g. from a team member's computer: `scp -r user@gs.example.com:atmaca-ground-station/backups ./atmaca-backups`
-(or use the provider's volume snapshots in addition).
-
 **Restore** (replaces the live database and original log files):
 
 ```sh
 docker compose stop app
-docker compose run --rm backup restore 2026-11-20_030000   # asks for confirmation ("RESTORE")
-docker compose up -d                                        # migrator brings an older backup up to date
+docker compose run --rm --no-deps backup restore 2026-11-20_030000   # asks for confirmation ("RESTORE")
+docker compose up -d                                                  # migrator brings an older backup up to date
 ```
 
 The previous log files are kept in the data volume as `blobs.before-restore-<time>` until you delete them. On a new VM,
 restore `.env` first (same secrets), then start the system, then restore the backup as above.
+
+## Copies on another computer (open the same data there)
+
+The backups on the VM are lost with the VM. One Administrator copies them to their computer (decision K4) and can open
+any of them there with the usual development setup – the same flights, logs, sets, sessions, accounts and passwords.
+
+**Copy** (Windows PowerShell, OpenSSH client of Windows, SSH key for the VM):
+
+```powershell
+./etc/scripts/pull-backups.ps1 -Server deploy@gs.example.com     # new backups to ~/AtmacaBackups, checksums checked
+./etc/scripts/pull-backups.ps1 -From E:\atmaca-backups           # or from a USB drive / network folder
+```
+
+Only complete backups whose SHA-256 checksums match are kept; copies older than 30 days are removed (`-KeepDays`). To
+copy every day, create a task in the Windows Task Scheduler that runs
+`powershell -ExecutionPolicy Bypass -File <repo>\etc\scripts\pull-backups.ps1 -Server deploy@gs.example.com`.
+
+**Open** (development setup of the README: `local-db.ps1`, .NET SDK):
+
+```powershell
+./etc/scripts/local-db.ps1 start
+./etc/scripts/restore-backup.ps1 -EnvFile D:\secure\atmaca.env  # newest backup; or -Backup 2026-11-20_030000
+dotnet run --project src/Atmaca.GroundStation.DbMigrator            # brings the schema up to this checkout
+dotnet run --project src/Atmaca.GroundStation.Blazor                # https://localhost:44307, accounts of the server
+```
+
+The local database and log folder are not deleted but renamed (`<database>_before_<time>`, `blobs.before-<time>`).
+`-EnvFile` (the copy of the server's `.env`) writes the server's string encryption passphrase into the local
+`appsettings.secrets.json`, so that encrypted settings such as the SMTP password can be read. Note that a restored
+database with an e-mail server set up also lets this computer send password reset e-mails (with links to localhost).
+
+**With Docker on the other computer:** clone the repository, copy the server's `.env` into it and the backup folder into
+`./backups`, run `docker compose up -d --build`, then `docker compose stop app`,
+`docker compose run --rm --no-deps backup restore <name>` and `docker compose up -d`.
+
+**KVKK (NFR-L5, K10):** the copies contain personal data outside the access control of the application. Keep them only
+on the computer of one Administrator with an encrypted disk (BitLocker), do not put them in a cloud folder (OneDrive,
+Google Drive), and delete them at the end of the project. Erased data (UC-17) leaves the backups when they expire.
+
+## Password reset by e-mail
+
+"Forgot password?" on the login page sends a reset link once an Administrator has set up an e-mail server under
+**Settings › Emailing** (stored in the database; the password encrypted with `STRING_ENCRYPTION_PASSPHRASE`):
+
+| Field | Value |
+|---|---|
+| Default from address | sender of the e-mails, e.g. `atmaca.groundstation@gmail.com` |
+| Host, Port, Enable ssl | the SMTP server of the mailbox, e.g. `smtp.gmail.com`, `587`, ticked (STARTTLS) |
+| User name, Password | login of the mailbox; for Gmail an "app password" (Google account › Security › 2-step verification) |
+| Use default credentials | only for a server without login (then user name and password stay empty) |
+
+"Send test email" on the same page checks the settings. The link is valid once and for a limited time; the page gives
+the same answer for every address and sends nothing to unknown or deactivated accounts. If the server cannot deliver,
+the user gets a message and the error is in the application log. Without an e-mail server the page asks the user to
+contact an administrator, who sets a temporary password on the Users page (UC-16.2).
 
 ## Operation
 

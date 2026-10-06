@@ -65,13 +65,15 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308
           docker compose exec -T app blackbox_decode --version
           docker compose exec -T app test -s /var/lib/atmaca/keys/openiddict.pfx
+          # Without an e-mail server "Forgot password?" sends the user to an administrator (UC-16.2)
+          curl -fsk https://localhost/Account/ForgotPassword | grep -q "Ask an administrator"
           docker compose ps
 
       - name: Backup and restore test
         run: |
-          docker compose run --rm backup now
-          docker compose run --rm backup list
-          docker compose run --rm backup restore-test
+          docker compose run --rm --no-deps backup now
+          docker compose run --rm --no-deps backup list
+          docker compose run --rm --no-deps backup restore-test
 
       - name: Map tile cache
         # Depends on tile.openstreetmap.org being reachable from the runner

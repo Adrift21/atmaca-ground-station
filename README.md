@@ -60,8 +60,14 @@ komutla çalışır. Ayrıntılar, yedekten geri yükleme ve güvenlik notları:
 ```sh
 sh etc/docker/new-env.sh gs.example.com    # bir kez: rastgele parolalarla .env (Git'e girmez; güvenli bir yerde saklayın)
 docker compose up -d --build               # başlat / güncelle
-docker compose run --rm backup restore-test   # yedeğin geri yüklenebildiğini canlı veriye dokunmadan dener
+docker compose run --rm --no-deps backup restore-test   # yedeğin geri yüklenebildiğini canlı veriye dokunmadan dener
 ```
+
+Yedekler bir yöneticinin bilgisayarına alınır ve orada geliştirme kurulumuyla açılabilir (aynı veriler, hesaplar ve
+şifreler): `etc/scripts/pull-backups.ps1 -Server <kullanıcı@sunucu>` (SSH, SHA-256 kontrollü), ardından
+`etc/scripts/restore-backup.ps1` (yereldeki veritabanı ve log klasörü silinmez, yeniden adlandırılır). Yedekler kişisel
+veri içerir: yalnızca BitLocker'lı diskte, bulut klasörü dışında tutulur ve proje sonunda silinir (ayrıntılar
+docs/deployment.md).
 
 GitHub Actions (`.github/workflows/ci.yml`) her push'ta tüm testleri çalıştırır, ardından Docker kurulumunu derleyip
 başlatır ve kontrol eder (health, giriş sayfası, HTTPS, decoder, yedek + geri yükleme testi, karo önbelleği).
@@ -198,6 +204,11 @@ başlatır ve kontrol eder (health, giriş sayfası, HTTPS, decoder, yedek + ger
 - Son aktif Administrator pasifleştirilemez, rolü düşürülemez, silinemez (ABP'nin kendi kullanıcı API'si dahil);
   kimse kendi hesabını silemez.
 - 5 hatalı girişte hesap 5 dakika kilitlenir; kendi kendine kayıt kapalı.
+- **Forgot password?** Bir yönetici *Settings › Emailing* altında SMTP sunucusu girdiyse (host, gönderen adresi, kullanıcı
+  adı/şifre ya da "Use default credentials") e-postayla tek kullanımlık, süreli sıfırlama bağlantısı gider; sayfa her
+  adres için aynı yanıtı verir, pasif hesaplara bağlantı gitmez. Sunucu yoksa sayfa mock-up'taki gibi "Ask an
+  administrator" der (`Identity/PasswordResetEmail.cs`, `Users/GroundStationAccountAppService.cs`,
+  `Blazor/Pages/Account/ForgotPassword.cshtml`).
 - Pilotlar numaralıdır (numara hiç tekrar verilmez); misafir pilota yalnızca misafir profili ve misafir seti atanabilir.
 - **Silme** (kullanıcı ve pilot) yumuşak silmedir: kayıt listelerden ve seçimlerden kalkar, geçmiş kayıtlar (uçuşlar,
   yüklenen loglar, scriptler) kimin uçurduğunu/yüklediğini göstermeye devam eder. Silinen pilotlar Pilotlar sayfasında

@@ -1,3 +1,4 @@
+using Volo.Abp.Emailing;
 using Volo.Abp.Identity.Settings;
 using Volo.Abp.Settings;
 using Volo.Abp.Timing;
@@ -15,6 +16,16 @@ public class GroundStationSettingDefinitionProvider : SettingDefinitionProvider
         SetDefault(context, IdentitySettingNames.Lockout.AllowedForNewUsers, "true");
         SetDefault(context, IdentitySettingNames.Lockout.MaxFailedAccessAttempts, "5");
         SetDefault(context, IdentitySettingNames.Lockout.LockoutDuration, "300");
+
+        // E-mail (password reset by e-mail): no server until an administrator enters one under Settings › Emailing.
+        // ABP's defaults (127.0.0.1:25, noreply@abp.io) would look like a working setup; the other defaults suit the
+        // usual submission port with STARTTLS and a login.
+        SetDefault(context, EmailSettingNames.Smtp.Host, string.Empty);
+        SetDefault(context, EmailSettingNames.Smtp.Port, "587");
+        SetDefault(context, EmailSettingNames.Smtp.EnableSsl, "true");
+        SetDefault(context, EmailSettingNames.Smtp.UseDefaultCredentials, "false");
+        SetDefault(context, EmailSettingNames.DefaultFromAddress, string.Empty);
+        SetDefault(context, EmailSettingNames.DefaultFromDisplayName, "ATMACA Ground Station");
     }
 
     private static void SetDefault(ISettingDefinitionContext context, string name, string value)

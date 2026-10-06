@@ -10,7 +10,7 @@
 #   restore-test [name]  restores a backup into a scratch database and checks it; live data is not touched
 #   restore <name>       replaces the live database and log files with a backup (stop the app first)
 #
-#   docker compose run --rm backup restore-test        # e.g. (name defaults to the newest backup)
+#   docker compose run --rm --no-deps backup restore-test   # e.g. (name defaults to the newest backup)
 set -euo pipefail
 
 BACKUP_DIR=${BACKUP_DIR:-/backups}

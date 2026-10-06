@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.IO;
 using Atmaca.GroundStation.Data;
 using Atmaca.GroundStation.Flights;
@@ -61,9 +60,8 @@ public class GroundStationDomainModule : AbpModule
 
         ConfigureBlobStorage(context);
 
-#if DEBUG
-        context.Services.Replace(ServiceDescriptor.Singleton<IEmailSender, NullEmailSender>());
-#endif
+        // E-mails are sent with ABP's SMTP sender as soon as an administrator has entered a server under
+        // Settings › Emailing (also in development); without one nothing offers to send (PasswordResetEmail).
     }
 
     /// <summary>

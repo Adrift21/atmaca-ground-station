@@ -24,6 +24,12 @@ public static class GroundStationDomainErrorCodes
 
     public const string CannotDeleteOwnAccount = "GroundStation:User:CannotDeleteOwnAccount";
 
+    /// <summary>"Forgot password?" while no SMTP server is set up (Settings › Emailing).</summary>
+    public const string PasswordResetByEmailUnavailable = "GroundStation:User:PasswordResetByEmailUnavailable";
+
+    /// <summary>The SMTP server did not accept the password reset e-mail (details in the log).</summary>
+    public const string PasswordResetEmailFailed = "GroundStation:User:PasswordResetEmailFailed";
+
     /// <summary>UC-17 step 6: a guest must have a guest-type parameter set.</summary>
     public const string PilotGuestNeedsGuestSet = "GroundStation:Pilot:GuestNeedsGuestSet";
 

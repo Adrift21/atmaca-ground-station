@@ -33,3 +33,8 @@ public class EfCoreParameterSetAppServiceTests : Atmaca.GroundStation.ParameterS
 public class EfCoreTestSessionAppServiceTests : Atmaca.GroundStation.TestSessions.TestSessionAppServiceTests<GroundStationEntityFrameworkCoreTestModule>
 {
 }
+
+[Collection(GroundStationTestConsts.CollectionDefinitionName)]
+public class EfCorePasswordResetByEmailTests : PasswordResetByEmailTests<GroundStationEntityFrameworkCoreTestModule>
+{
+}
