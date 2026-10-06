@@ -25,7 +25,8 @@ RUN mkdir /blackbox-tools \
 # ---------------------------------------------------------------------------------------------------------------------
 # Build: client libraries (wwwroot/libs is not in Git: "abp install-libs" needs Node.js and yarn) and publish.
 # ---------------------------------------------------------------------------------------------------------------------
-FROM node:22-bookworm-slim AS node
+# Node 24: required by the client libraries of ABP (e.g. select2 4.1 declares engines.node >= 24)
+FROM node:24-bookworm-slim AS node
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
 # The complete Node.js distribution of the node image (node, npm, npx, corepack) and its yarn 1 in /opt; install-libs
