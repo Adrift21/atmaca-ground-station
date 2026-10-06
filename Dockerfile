@@ -28,10 +28,12 @@ RUN mkdir /blackbox-tools \
 FROM node:22-bookworm-slim AS node
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
-COPY --from=node /usr/local/bin/node /usr/local/bin/node
-COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
-    && npm install --global yarn@1.22.22
+# The complete Node.js distribution of the node image (node, npm, npx, corepack) and its yarn 1 in /opt; install-libs
+# calls npx and yarn. Symbolic links are copied as links.
+COPY --from=node /usr/local/bin/ /usr/local/bin/
+COPY --from=node /usr/local/lib/node_modules/ /usr/local/lib/node_modules/
+COPY --from=node /opt/ /opt/
+RUN node --version && npm --version && npx --version && yarn --version
 ARG ABP_CLI_VERSION=3.0.6
 RUN dotnet tool install --global Volo.Abp.Studio.Cli --version ${ABP_CLI_VERSION}
 ENV PATH="${PATH}:/root/.dotnet/tools"
