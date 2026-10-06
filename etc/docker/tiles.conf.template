@@ -1,0 +1,42 @@
+# Map tile cache (NFR-E3): all users share one cache, as the OpenStreetMap tile usage policy asks
+# (https://operations.osmfoundation.org/policies/tiles/). Tiles are kept as long as the tile server's caching headers
+# allow (at least 7 days when it sends none) and served stale while the tile server is unreachable.
+# ${TILE_UPSTREAM} and ${TILE_USER_AGENT} come from .env through docker-compose.yml (nginx image: envsubst templates).
+
+proxy_cache_path /var/cache/nginx/tiles levels=1:2 keys_zone=tiles:10m max_size=2g inactive=60d use_temp_path=off;
+
+server {
+    listen 8080;
+
+    # Docker's DNS server; required because proxy_pass below contains variables
+    resolver 127.0.0.11 valid=300s ipv6=off;
+
+    location ~ "^/tiles/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$" {
+        set $tile_upstream "${TILE_UPSTREAM}";
+        proxy_pass $tile_upstream/$1/$2/$3.png;
+        proxy_ssl_server_name on;
+
+        # Nothing of the browser request (cookies of the ground station!) goes to the tile server; the application
+        # identifies itself with its own User-Agent, as the policy requires.
+        proxy_pass_request_headers off;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header User-Agent "${TILE_USER_AGENT}";
+        proxy_set_header Accept "image/png,image/*";
+
+        proxy_cache tiles;
+        proxy_cache_key $1/$2/$3;
+        proxy_cache_valid 200 7d;
+        proxy_cache_valid 404 1h;
+        proxy_cache_lock on;
+        proxy_cache_background_update on;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_ignore_headers Set-Cookie;
+        proxy_hide_header Set-Cookie;
+
+        add_header X-Cache-Status $upstream_cache_status always;
+    }
+
+    location / {
+        return 404;
+    }
+}

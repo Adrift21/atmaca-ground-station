@@ -6,6 +6,7 @@ using Blazorise.Bootstrap5;
 using Blazorise.Icons.FontAwesome;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
@@ -41,6 +42,7 @@ using Volo.Abp.Identity;
 using Volo.Abp.Autofac;
 using Volo.Abp.Mapperly;
 using Atmaca.GroundStation.Blazor.HealthChecks;
+using Atmaca.GroundStation.Blazor.Hosting;
 using Volo.Abp.Identity.Blazor.Server;
 using Volo.Abp.SettingManagement.Blazor.Server;
 using Volo.Abp.FeatureManagement.Blazor.Server;
@@ -102,6 +104,10 @@ public class GroundStationBlazorModule : AbpModule
 
         if (!hostingEnvironment.IsDevelopment())
         {
+            // Fails the start when a secret is missing or publicly known (no secrets in appsettings.json).
+            ProductionSecrets.Require(configuration, ProductionSecrets.StringEncryptionPassPhraseKey);
+            var certificatePath = ProductionSecrets.EnsureOpenIddictCertificate(configuration);
+
             PreConfigure<AbpOpenIddictAspNetCoreOptions>(options =>
             {
                 options.AddDevelopmentEncryptionAndSigningCertificate = false;
@@ -109,7 +115,8 @@ public class GroundStationBlazorModule : AbpModule
 
             PreConfigure<OpenIddictServerBuilder>(serverBuilder =>
             {
-                serverBuilder.AddProductionEncryptionAndSigningCertificate("openiddict.pfx", configuration["AuthServer:CertificatePassPhrase"]!);
+                serverBuilder.AddProductionEncryptionAndSigningCertificate(certificatePath,
+                    configuration[ProductionSecrets.CertificatePassPhraseKey]!);
                 serverBuilder.SetIssuer(new Uri(configuration["AuthServer:Authority"]!));
             });
         }
@@ -142,14 +149,17 @@ public class GroundStationBlazorModule : AbpModule
                 options.DisableTransportSecurityRequirement = true;
             });
             
+            // Behind the reverse proxy (Docker: Caddy). The proxy is trusted without a fixed address because the app
+            // port is reachable from the container network only; the client address goes into the audit log.
             Configure<ForwardedHeadersOptions>(options =>
             {
-                options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor;
                 options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
             });
         }
 
+        ConfigureDataProtection(context, configuration);
         ConfigureStudio(hostingEnvironment);
         ConfigureAuthentication(context);
         ConfigureUrls(configuration);
@@ -162,6 +172,24 @@ public class GroundStationBlazorModule : AbpModule
         ConfigureBlazorise(context);
         ConfigureRouter(context);
         ConfigureMenu(context);
+    }
+
+    /// <summary>
+    /// Keys of the login cookies and antiforgery tokens. "GroundStation:DataProtection:KeysPath" keeps them on the data
+    /// volume (Docker), otherwise a new container would sign everybody out. Without it ASP.NET Core's default per-user
+    /// key ring is used (development).
+    /// </summary>
+    private static void ConfigureDataProtection(ServiceConfigurationContext context, IConfiguration configuration)
+    {
+        var keysPath = configuration["GroundStation:DataProtection:KeysPath"];
+        if (string.IsNullOrWhiteSpace(keysPath))
+        {
+            return;
+        }
+
+        context.Services.AddDataProtection()
+            .SetApplicationName("Atmaca.GroundStation")
+            .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
     }
 
     private void ConfigureStudio(IHostEnvironment hostingEnvironment)

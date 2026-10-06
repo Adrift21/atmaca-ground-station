@@ -1,0 +1,30 @@
+# Build context of the Dockerfile: the sources only. Secrets and local data must never reach an image.
+
+# Secrets and local data
+**/appsettings.secrets.json
+**/*.pfx
+.env
+.env.*
+backups/
+**/Logs/
+
+# Build output and restored packages (restored inside the image)
+**/bin/
+**/obj/
+**/node_modules/
+**/wwwroot/libs/
+
+# Not needed to build the images
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+.cursor/
+.abpstudio/
+docs/
+mockups/
+samples/
+test/
+tools/
+*.md

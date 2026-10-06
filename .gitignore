@@ -284,6 +284,10 @@ tempkey.jwk
 # Local secrets (connection strings, written by etc/scripts/local-db.ps1)
 **/appsettings.secrets.json
 
+# Docker installation: secrets (etc/docker/new-env.sh) and the daily backups (docs/deployment.md)
+.env
+/backups/
+
 # Python
 __pycache__/
 *.pyc

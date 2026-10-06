@@ -1,0 +1,15 @@
+# Reverse proxy with automatic HTTPS. SITE_ADDRESS (.env): a DNS name gets a Let's Encrypt certificate (ports 80 and
+# 443 must be reachable from the internet), "localhost" a certificate of Caddy's own local CA.
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+
+	# Map tiles through the shared tile cache (NFR-E3)
+	handle /tiles/* {
+		reverse_proxy tiles:8080
+	}
+
+	# Everything else, including the Blazor Server WebSocket
+	handle {
+		reverse_proxy app:8080
+	}
+}

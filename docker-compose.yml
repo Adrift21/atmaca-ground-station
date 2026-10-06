@@ -1,0 +1,144 @@
+# ATMACA Ground Station: the complete system with one command (NFR-K2).
+#
+#   sh etc/docker/new-env.sh gs.example.com     # once: creates .env with random secrets (default site: localhost)
+#   docker compose up -d --build                # start or update
+#
+# Services: db (PostgreSQL), migrator (migrations + seed data, then exits), app (Blazor Server + blackbox_decode),
+# tiles (map tile cache), proxy (HTTPS), backup (daily backup). Details: docs/deployment.md
+
+name: atmaca
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-database: &database
+  ConnectionStrings__Default: "Host=db;Port=5432;Database=atmaca;Username=atmaca;Password=${POSTGRES_PASSWORD:?run etc/docker/new-env.sh first}"
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: atmaca
+      POSTGRES_USER: atmaca
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run etc/docker/new-env.sh first}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atmaca -d atmaca"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  migrator:
+    build:
+      context: .
+      target: migrator
+    image: atmaca-gs-migrator:local
+    restart: "no"
+    environment:
+      <<: *database
+      GroundStation__InitialPassword: ${INITIAL_PASSWORD:?run etc/docker/new-env.sh first}
+      GroundStation__DemoData__IsEnabled: ${DEMO_DATA:-true}
+      OpenIddict__Applications__GroundStation_Swagger__RootUrl: https://${SITE_ADDRESS:-localhost}/
+      TZ: ${TZ:-Europe/Istanbul}
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  app:
+    build:
+      context: .
+      target: app
+    image: atmaca-gs-app:local
+    restart: unless-stopped
+    environment:
+      <<: *database
+      App__SelfUrl: https://${SITE_ADDRESS:-localhost}
+      App__RedirectAllowedUrls: https://${SITE_ADDRESS:-localhost}
+      App__DisablePII: "true"
+      AuthServer__Authority: https://${SITE_ADDRESS:-localhost}
+      AuthServer__RequireHttpsMetadata: "false"
+      AuthServer__CertificatePath: /var/lib/atmaca/keys/openiddict.pfx
+      AuthServer__CertificatePassPhrase: ${OPENIDDICT_CERT_PASSPHRASE:?run etc/docker/new-env.sh first}
+      StringEncryption__DefaultPassPhrase: ${STRING_ENCRYPTION_PASSPHRASE:?run etc/docker/new-env.sh first}
+      GroundStation__BlobStorage__BasePath: /var/lib/atmaca/blobs
+      GroundStation__DataProtection__KeysPath: /var/lib/atmaca/keys
+      GroundStation__Map__TileUrl: /tiles/{z}/{x}/{y}.png
+      TZ: ${TZ:-Europe/Istanbul}
+    volumes:
+      - appdata:/var/lib/atmaca
+      - applogs:/app/Logs
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    logging: *logging
+
+  tiles:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    environment:
+      TILE_UPSTREAM: ${TILE_UPSTREAM:-https://tile.openstreetmap.org}
+      TILE_USER_AGENT: ${TILE_USER_AGENT:-ATMACA-GroundStation/1.0}
+    volumes:
+      - ./etc/docker/tiles.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - tiles:/var/cache/nginx/tiles
+    logging: *logging
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./etc/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+      - tiles
+    logging: *logging
+
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    entrypoint: ["bash", "/usr/local/bin/atmaca-backup"]
+    command: ["daemon"]
+    environment:
+      PGHOST: db
+      PGUSER: atmaca
+      PGDATABASE: atmaca
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run etc/docker/new-env.sh first}
+      BACKUP_TIME: ${BACKUP_TIME:-03:00}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: ${TZ:-Europe/Istanbul}
+    volumes:
+      - ./etc/docker/backup.sh:/usr/local/bin/atmaca-backup:ro
+      - appdata:/var/lib/atmaca
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD", "bash", "/usr/local/bin/atmaca-backup", "check"]
+      interval: 10m
+      timeout: 30s
+      start_period: 15m
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  db:
+  appdata:
+  applogs:
+  tiles:
+  caddy-data:
+  caddy-config:

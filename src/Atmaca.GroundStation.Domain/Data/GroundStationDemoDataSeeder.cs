@@ -71,15 +71,16 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         _guidGenerator = guidGenerator;
     }
 
-    public async Task SeedAsync(PilotProfile ownerProfile, PilotProfile guestProfile)
+    public async Task SeedAsync(PilotProfile ownerProfile, PilotProfile guestProfile, string initialPassword)
     {
-        /* User accounts (mock-up "Users"); the known demo password must be changed at the first login */
+        /* User accounts (mock-up "Users"); the initial password must be changed at the first login */
 
-        await CreateUserIfMissingAsync("kaan", "Kaan Emre", "Evci", GroundStationRoles.Administrator);
-        await CreateUserIfMissingAsync("umut", "Umut Can", "Ünlü", GroundStationRoles.Administrator);
-        await CreateUserIfMissingAsync("ali", "Ali Yağmur", "Demirel", GroundStationRoles.Analyst);
-        await CreateUserIfMissingAsync("supervisor", "Supervisor", null, GroundStationRoles.Analyst);
-        await CreateUserIfMissingAsync("test", "Old test account", null, GroundStationRoles.Analyst, isActive: false);
+        await CreateUserIfMissingAsync("kaan", "Kaan Emre", "Evci", GroundStationRoles.Administrator, initialPassword);
+        await CreateUserIfMissingAsync("umut", "Umut Can", "Ünlü", GroundStationRoles.Administrator, initialPassword);
+        await CreateUserIfMissingAsync("ali", "Ali Yağmur", "Demirel", GroundStationRoles.Analyst, initialPassword);
+        await CreateUserIfMissingAsync("supervisor", "Supervisor", null, GroundStationRoles.Analyst, initialPassword);
+        await CreateUserIfMissingAsync("test", "Old test account", null, GroundStationRoles.Analyst, initialPassword,
+            isActive: false);
 
         if (await _parameterSetRepository.GetCountAsync() > 0)
         {
@@ -302,7 +303,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
     }
 
     private async Task CreateUserIfMissingAsync(string userName, string name, string? surname, string role,
-        bool isActive = true)
+        string initialPassword, bool isActive = true)
     {
         if (await _userManager.FindByNameAsync(userName) != null)
         {
@@ -315,7 +316,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
             Surname = surname
         };
         user.SetIsActive(isActive);
-        (await _userManager.CreateAsync(user, GroundStationConsts.AdminPasswordDefaultValue)).CheckErrors();
+        (await _userManager.CreateAsync(user, initialPassword)).CheckErrors();
         user.MarkPasswordAsTemporary();
         (await _userManager.UpdateAsync(user)).CheckErrors();
         (await _userManager.AddToRoleAsync(user, role)).CheckErrors();

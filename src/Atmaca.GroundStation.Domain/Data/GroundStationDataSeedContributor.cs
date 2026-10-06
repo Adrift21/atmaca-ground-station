@@ -7,6 +7,7 @@ using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Guids;
+using Volo.Abp.Identity;
 
 namespace Atmaca.GroundStation.Data;
 
@@ -60,7 +61,10 @@ public class GroundStationDataSeedContributor : IDataSeedContributor, ITransient
 
         if (_demoDataOptions.IsEnabled)
         {
-            await _demoDataSeeder.SeedAsync(ownerProfile, guestProfile);
+            // Same initial password as the admin account (GroundStationDbMigrationService), ABP's default otherwise.
+            var initialPassword = context[IdentityDataSeedContributor.AdminPasswordPropertyName] as string;
+            await _demoDataSeeder.SeedAsync(ownerProfile, guestProfile,
+                string.IsNullOrWhiteSpace(initialPassword) ? GroundStationConsts.AdminPasswordDefaultValue : initialPassword);
         }
     }
 

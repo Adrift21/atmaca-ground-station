@@ -1,7 +1,7 @@
 # Deviations from the RAD
 
 Where the implementation does not do exactly what the RAD (docs/RAD.pdf) or the mock-ups describe, and why.
-Use it to update the report or to decide on changes. Status: build steps 1–7 and the team decisions of October 2026.
+Use it to update the report or to decide on changes. Status: build steps 1–8 and the team decisions of October 2026.
 
 Kinds: **Deviation** – behaves differently from the RAD · **Gap** – not implemented (yet) · **Interpretation** –
 the RAD is ambiguous or silent and a choice was made · **Addition** – goes beyond the RAD.
@@ -92,8 +92,22 @@ option "Include synthetic data" counts them and labels the page **DEMO**.
 | # | RAD | RAD says | Implementation | Kind | Why |
 |---|---|---|---|---|---|
 | G1 | UC-16, UC-17, NFR-L5 | Users and pilots can be deleted. | Soft delete: deleted users and pilots disappear from lists and choices, but flights, logs and scripts keep showing who flew or uploaded. "Erase personal data" (KVKK) is separate and anonymises ("Pilot #n"). | Deviation | Team decision (history must stay traceable); to be justified in the report. |
-| G2 | UC-19, NFR-E1 | INAV blackbox logs are decoded with `blackbox_decode`. | Not connected yet; logs are stored and end as Failed. Normalized CSV import works. | Gap | Needs a real bench log (CLAUDE.md open item). |
-| G3 | NFR-E3 | Map tiles with caching. | Tiles are cached by the browser only; no server-side tile cache. | Gap | Deployment step 8. |
+| G2 | UC-19, NFR-E1 | INAV blackbox logs are decoded with `blackbox_decode`. | `blackbox_decode` 9.0.0 is built into the Docker image (step 8), but not called yet: logs are stored and end as Failed. Normalized CSV import works. | Gap | The CSV column mapping needs a real bench log (CLAUDE.md open item). |
+| G3 | NFR-E3 | Map tiles with caching. | Resolved in step 8 for the Docker installation (K6). A development machine uses the browser cache only. | Gap (development only) | |
 | G4 | UC-20 | Charts. | uPlot (MIT); CLAUDE.md suggested Blazor-ApexCharts, whose licence is no longer open source (NFR-L6). | Interpretation | Licence. |
 | G5 | SC-2…SC-6 | Success criteria. | Evaluation rules: hover = longest EASY segment with centred sticks ≥ 20 s; fence metrics only for guest sets or after a fence RTH; landing error only for landings flown by the RTH; remaining capacity on every flight with a known capacity. | Interpretation | The RAD defines the metrics, not when a flight tested them. |
 | G6 | UC-21, UC-25 | Compare flights, export reports. | Buttons present but disabled. | Gap | Build step 9. |
+
+## Deployment (step 8, NFR-K2, NFR-R8)
+
+| # | RAD | RAD says | Implementation | Kind | Why |
+|---|---|---|---|---|---|
+| K1 | NFR-K2 | "a Docker Compose definition (application, PostgreSQL, decoder)" | Six services: `db` (PostgreSQL 18), `migrator` (migrations and seed data, then exits), `app` (Blazor Server), `tiles` (map tile cache), `proxy` (Caddy, HTTPS), `backup`. The decoder has no container of its own: `blackbox_decode` is built from the unmodified release source inside the app image and runs as a separate process. | Interpretation | CLAUDE.md decision; the process boundary keeps the GPL program separate (NFR-L6), a container of its own would only add a network interface around it. |
+| K2 | NFR-K2 | "starts the complete system with a single command" | `docker compose up -d --build`, after creating `.env` once with `etc/docker/new-env.sh` (random secrets). | Interpretation | Secrets must not be in the repository. |
+| K3 | NFR-R8 | "The database shall be backed up daily, and a restore shall be tested once before the final demonstration." | Daily at 03:00 (configurable): database dump **and** archive of the original log files, with SHA-256 checksums, kept 14 days in `./backups` on the VM. `restore-test` restores into a scratch database and checks the log files against the database (CI runs it on every push); `restore` replaces the live data. | Addition | The database alone cannot be re-analysed: the original files belong to the backup (NFR-R8 stores them unchanged). |
+| K4 | NFR-R8 | (silent about where backups are kept) | The backups stay on the same VM; copying them to another machine is a manual step (docs/deployment.md). | Gap | Needs a second machine or a storage service; team decision. |
+| K5 | UC-15 | (silent about the first administrator) | The `admin` account and the demo accounts get the initial password from `.env` and must change it at the first login – also on a new development database. | Addition | ABP's default password is public and the server is reachable from the internet. |
+| K6 | NFR-E3 | "OpenStreetMap tiles … with caching, in accordance with the tile usage policy" | Docker: an nginx cache shared by all users (keeps tiles as long as the tile server's cache headers allow, at least 7 days, at most 2 GB, serves stale tiles when the server is unreachable); requests carry the application's User-Agent and no cookies. | Addition | Resolves G3. |
+| K7 | NFR-L5 | "restrict access to authenticated users" | HTTPS only (HTTP redirects); application log files kept 31 days, container logs 5 × 10 MB per service; PII logging of the identity libraries is off in Docker. The location of the VM (provider region) is still open: data stored outside Turkey is a cross-border transfer under KVKK. | Addition / open decision | KVKK: keep personal data (user names, IP addresses in logs) only as long as needed. |
+| K8 | NFR-P5 (SC-9), NFR-P6 | 10-minute log in ≤ 60 s on the deployment server; 5 concurrent users. | Not measured: needs the decoder (G2) and the VM. | Gap | |
+| K9 | – | – | GitHub Actions runs all tests on every push and then builds, starts and checks the Docker installation (health, login page, HTTPS, decoder, backup and restore test, tile cache). | Addition | No Docker on the development machines; the installation is verified the way the server runs it. |

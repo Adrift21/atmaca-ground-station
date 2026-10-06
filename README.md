@@ -50,6 +50,21 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   ile kapatılabilir (ortam değişkeni `GroundStation__DemoData__IsEnabled=false`). Demo loglarının orijinal dosyası
   ve telemetrisi yoktur; telemetri adım 3'teki içe aktarıcıyla gelecek.
 - Tüm zamanlar veritabanında UTC; arayüz `Abp.Timing.TimeZone` ayarına göre gösterir (varsayılan Europe/Istanbul).
+- Yeni bir veritabanında DbMigrator'ın oluşturduğu `admin` de ilk girişte şifresini değiştirmek zorundadır (başlangıç
+  şifresi: `GroundStation:InitialPassword`, yoksa `1q2w3E*`; demo hesapları aynı şifreyi alır).
+
+## Docker ile kurulum (sunucu, NFR-K2)
+Tüm sistem (PostgreSQL, migrator, uygulama + `blackbox_decode`, harita karo önbelleği, HTTPS proxy, günlük yedek) tek
+komutla çalışır. Ayrıntılar, yedekten geri yükleme ve güvenlik notları: [docs/deployment.md](docs/deployment.md).
+
+```sh
+sh etc/docker/new-env.sh gs.example.com    # bir kez: rastgele parolalarla .env (Git'e girmez; güvenli bir yerde saklayın)
+docker compose up -d --build               # başlat / güncelle
+docker compose run --rm backup restore-test   # yedeğin geri yüklenebildiğini canlı veriye dokunmadan dener
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) her push'ta tüm testleri çalıştırır, ardından Docker kurulumunu derleyip
+başlatır ve kontrol eder (health, giriş sayfası, HTTPS, decoder, yedek + geri yükleme testi, karo önbelleği).
 
 ## Uçuş logu yükleme ve analiz (UC-18, UC-19)
 - Flights sayfasında veya Dashboard'da “+ Upload log”; tüm yüklemeler “Uploaded logs” sayfasında (yeniden analiz,
@@ -175,7 +190,8 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
 ## Hesaplar, roller, pilotlar
 - İki rol: **Administrator** (ABP'nin `admin` rolü, tüm izinler) ve **Analyst** (uçuşlar, analiz, oturumlar, dışa aktarma;
   parametre setleri salt okunur). İzinler `Domain.Shared/Permissions/GroundStationPermissions.cs` içinde.
-- Demo hesapları: `kaan`, `umut` (Administrator), `ali`, `supervisor` (Analyst), `test` (pasif); geçici şifre `1q2w3E*`.
+- Demo hesapları: `kaan`, `umut` (Administrator), `ali`, `supervisor` (Analyst), `test` (pasif); geçici şifre `1q2w3E*`
+  (Docker'da `.env` içindeki `INITIAL_PASSWORD`).
   Geçici şifreyle giren kullanıcı, kendi şifresini “My account” sayfasında belirleyene kadar uygulamayı kullanamaz
   (UC-16 16.2). ABP'nin `ShouldChangePasswordOnNextLogin` bayrağı **kullanılmaz**: açık kaynak ABP bu bayrakta girişi
   reddediyor ve şifre değiştirme ekranı ticari modülde (bkz. `Identity/TemporaryPasswordExtensions.cs`).
@@ -188,4 +204,6 @@ dotnet test test/Atmaca.GroundStation.EntityFrameworkCore.Tests
   “Show deleted pilots” ile görülür; uçuş filtresinde “(deleted)” ekiyle kalır.
 - **Erase personal data** ise KVKK silme talebi içindir (UC-17): ad, SHGM kaydı ve rıza silinir, uçuşlar “Pilot #n”
   olur; silinmiş pilotlar için de çalışır. Veri rızası olmayan pilotun uçuşları da “Pilot #n” olarak görünür.
-- Üretim için OpenIddict sertifikası: `dotnet dev-certs https -v -ep openiddict.pfx -p <parola>` (bkz. ABP belgeleri).
+- Üretimde (Development dışında) OpenIddict sertifikası ilk açılışta `AuthServer:CertificatePath` yoluna üretilir
+  (parola `AuthServer:CertificatePassPhrase`); bu parola ve `StringEncryption:DefaultPassPhrase` yoksa ya da herkesçe
+  bilinen bir değerse uygulama açılmaz. `appsettings.json` içinde parola yoktur.

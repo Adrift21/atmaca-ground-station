@@ -1,0 +1,98 @@
+# Continuous integration: all tests, then the Docker installation is built, started and checked as on the server
+# (NFR-K2, NFR-R8): health, login page, HTTPS, decoder, backup with restore test, map tile cache.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test Atmaca.GroundStation.slnx --configuration Release --logger "console;verbosity=normal"
+
+  docker:
+    name: Docker installation
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create .env
+        run: sh etc/docker/new-env.sh localhost
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start
+        run: docker compose up -d
+
+      - name: Wait for the application
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsk https://localhost/health-status > health.json; then cat health.json; exit 0; fi
+            sleep 5
+          done
+          echo "The application did not answer within 5 minutes."
+          exit 1
+
+      - name: Check the installation
+        run: |
+          set -x
+          grep -q '"status":"Healthy"' health.json
+          test "$(docker compose ps -a --format '{{.Service}} {{.ExitCode}}' | grep '^migrator ')" = "migrator 0"
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/Account/Login)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308
+          docker compose exec -T app blackbox_decode --version
+          docker compose exec -T app test -s /var/lib/atmaca/keys/openiddict.pfx
+          docker compose ps
+
+      - name: Backup and restore test
+        run: |
+          docker compose run --rm backup now
+          docker compose run --rm backup list
+          docker compose run --rm backup restore-test
+
+      - name: Map tile cache
+        # Depends on tile.openstreetmap.org being reachable from the runner
+        continue-on-error: true
+        run: |
+          curl -fsk -D - -o /dev/null https://localhost/tiles/0/0/0.png
+          curl -fsk -D - -o /dev/null https://localhost/tiles/0/0/0.png | tee second.txt
+          grep -qi '^x-cache-status: HIT' second.txt
+
+      - name: Logs
+        if: always()
+        run: |
+          docker compose logs --no-color > compose.log
+          tail -n 200 compose.log
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: compose-logs
+          path: compose.log
+
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes
