@@ -30,6 +30,9 @@ public class TestSessionDto
     /// <summary>22.0.E1: the metrics of this session are not comparable with the success criteria.</summary>
     public bool WindAboveLimit { get; set; }
 
+    /// <summary>Demo data; its assessments do not count for the success criteria by default.</summary>
+    public bool IsSynthetic { get; set; }
+
     public double WindLimit { get; set; }
 
     public string? Observer { get; set; }

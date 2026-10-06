@@ -115,6 +115,7 @@ public class FlightAppService : GroundStationAppService, IFlightAppService
             LogStatus = log.Status,
             LogStatusMessage = log.StatusMessage,
             ParameterSetChosenAtUpload = log.SafetyParameterSetId != null,
+            IsSynthetic = flight.IsSynthetic,
             Metrics = OrderByCatalogue(flight.Metrics)
                 .Select(m => new FlightMetricDto
                 {

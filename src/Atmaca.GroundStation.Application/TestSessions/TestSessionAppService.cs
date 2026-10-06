@@ -48,6 +48,7 @@ public class TestSessionAppService : GroundStationAppService, ITestSessionAppSer
             CriterionIds = s.Objectives.OrderBy(o => o.Position).Select(o => o.CriterionId).OfType<string>().Distinct().ToList(),
             FreeTaskCount = s.Objectives.Count(o => o.CriterionId == null),
             WindAboveLimit = s.IsWindAboveLimit,
+            IsSynthetic = s.IsSynthetic,
             Status = s.Status,
             FlightCount = flightCounts.FirstOrDefault(c => c.SessionId == s.Id)?.Count ?? 0
         }).ToList();
@@ -236,6 +237,7 @@ public class TestSessionAppService : GroundStationAppService, ITestSessionAppSer
             WindGust = session.WindGust,
             Temperature = session.Temperature,
             WindAboveLimit = session.IsWindAboveLimit,
+            IsSynthetic = session.IsSynthetic,
             WindLimit = TestSessionConsts.WindLimit,
             Observer = session.Observer,
             Recorder = session.Recorder,

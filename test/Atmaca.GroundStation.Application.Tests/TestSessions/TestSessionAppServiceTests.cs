@@ -177,24 +177,44 @@ public abstract class TestSessionAppServiceTests<TStartupModule> : GroundStation
     }
 
     [Fact]
+    public async Task Dashboard_Counts_No_Synthetic_Data_By_Default()
+    {
+        // All demo flights and sessions are synthetic: nothing has been measured on the real drone yet.
+        var dashboard = await _dashboardAppService.GetAsync();
+
+        dashboard.IncludesSynthetic.ShouldBeFalse();
+        dashboard.SyntheticFlightCount.ShouldBe(8);
+        dashboard.Criteria.ShouldAllBe(c => c.State == CriterionState.Open);
+        dashboard.Criteria.Single(c => c.Id == "SC-4").Summary.ShouldBe("No trials yet (3 needed)");
+        dashboard.Criteria.Single(c => c.Id == "SC-9").Summary.ShouldBe("Not yet tested");
+        (dashboard.MandatoryPassed, dashboard.MandatoryTotal).ShouldBe((0, 10));
+        (dashboard.FlightsAnalysed, dashboard.CompletedSessionCount).ShouldBe((0, 0));
+        dashboard.RecentFlights.ShouldBeEmpty();
+        dashboard.NextSession.ShouldBeNull("the planned demo session is synthetic too");
+    }
+
+    [Fact]
     public async Task Dashboard_Shows_The_Success_Criteria_Of_The_Demo_Data()
     {
-        var dashboard = await _dashboardAppService.GetAsync();
+        var dashboard = await _dashboardAppService.GetAsync(includeSynthetic: true);
         var criteria = dashboard.Criteria.ToDictionary(c => c.Id);
 
+        dashboard.IncludesSynthetic.ShouldBeTrue();
         criteria.Keys.ShouldBe(SuccessCriteriaCatalog.All.Select(c => c.Id));
         criteria["SC-2"].State.ShouldBe(CriterionState.Pass);
         criteria["SC-2"].Summary.ShouldBe("1.2 m RMS · 2.4 m max · altitude 0.4 m RMS (#22)");
         criteria["SC-2"].EvidenceFlightNumber.ShouldBe(22);
         criteria["SC-3"].State.ShouldBe(CriterionState.Open);
-        criteria["SC-4"].Summary.ShouldStartWith("2 of 3 trials done, 2 passed · last: response 0.5 s (#18)");
-        criteria["SC-5"].Summary.ShouldStartWith("1 of 3 trials done, 1 passed · last: error 13 mAh, 20 % left (#20)");
-        criteria["SC-6"].Summary.ShouldStartWith("1 of 5 trials done, 1 passed");
+        criteria["SC-4"].Summary.ShouldBe("2/2 so far, 3 needed · last: response 0.5 s (#18)");
+        (criteria["SC-4"].TotalTrials, criteria["SC-4"].TotalPassed).ShouldBe((2, 2));
+        criteria["SC-5"].Summary.ShouldBe("1/1 so far, 3 needed · last: error 13 mAh, 20 % left (#20)");
+        criteria["SC-6"].Summary.ShouldStartWith("1/1 so far, 5 needed");
         criteria["SC-7"].State.ShouldBe(CriterionState.Pass);
         criteria["SC-7"].Summary.ShouldBe("Passed in Guest flights");
-        criteria["SC-9"].State.ShouldBe(CriterionState.Open);
+        criteria["SC-9"].Summary.ShouldBe("Not yet tested", "demo logs are not decoded blackbox logs");
         (dashboard.MandatoryPassed, dashboard.MandatoryTotal).ShouldBe((2, 10));
         dashboard.MandatoryNotPassed.First().ShouldBe("SC-1");
+        dashboard.RecentFlights.ShouldAllBe(f => f.IsSynthetic);
     }
 
     [Fact]
@@ -206,7 +226,7 @@ public abstract class TestSessionAppServiceTests<TStartupModule> : GroundStation
         input.WindSpeed = 20;
         await _sessionAppService.UpdateAsync(session.Id, input);
 
-        var criteria = (await _dashboardAppService.GetAsync()).Criteria.ToDictionary(c => c.Id);
+        var criteria = (await _dashboardAppService.GetAsync(includeSynthetic: true)).Criteria.ToDictionary(c => c.Id);
 
         criteria["SC-2"].State.ShouldBe(CriterionState.Open);
         (await SessionAsync("PosHold tuning #2")).WindAboveLimit.ShouldBeTrue();

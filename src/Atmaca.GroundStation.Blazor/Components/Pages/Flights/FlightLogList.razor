@@ -33,7 +33,7 @@
             {
                 <tr>
                     <td>
-                        <b>@log.FileName</b>
+                        <b>@log.FileName</b> <SyntheticTag Visible="log.IsSynthetic" />
                         <div class="gs-hint" title="SHA-256 @log.Checksum">SHA-256 @log.Checksum[..12]…</div>
                     </td>
                     <td class="gs-nowrap">@GsFormat.DateTime(Local(log.UploadedAt))</td>

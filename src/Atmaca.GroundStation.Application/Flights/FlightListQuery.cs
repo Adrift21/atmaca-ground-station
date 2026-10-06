@@ -56,7 +56,8 @@ public class FlightListQuery : ITransientDependency
                 .Where(f => filter.TestSessionId == null || f.TestSessionId == filter.TestSessionId)
                 .Where(f => filter.Result == null || f.OverallResult == filter.Result)
                 .Where(f => filter.From == null || f.StartTime >= filter.From)
-                .Where(f => filter.To == null || f.StartTime < filter.To);
+                .Where(f => filter.To == null || f.StartTime < filter.To)
+                .Where(f => !filter.ExcludeSynthetic || !f.IsSynthetic);
 
             var query =
                 from f in flights
@@ -84,7 +85,8 @@ public class FlightListQuery : ITransientDependency
                         TestSessionName = s == null ? null : s.Name,
                         ParameterSetName = ps == null ? null : ps.Name,
                         ParameterSetVersion = ps == null ? null : ps.Version,
-                        OverallResult = f.OverallResult
+                        OverallResult = f.OverallResult,
+                        IsSynthetic = f.IsSynthetic
                     },
                     PilotNumber = p == null ? (int?)null : p.Number,
                     PilotConsent = p != null && p.DataConsent

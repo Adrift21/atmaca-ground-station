@@ -287,3 +287,6 @@ tempkey.jwk
 # Python
 __pycache__/
 *.pyc
+
+# Serilog files (Logs/logs.txt), wherever a project or tool is started from
+Logs/

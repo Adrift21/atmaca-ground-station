@@ -23,6 +23,9 @@ public class TestSessionListItemDto
     /// <summary>22.0.E1: wind above the test limit.</summary>
     public bool WindAboveLimit { get; set; }
 
+    /// <summary>Demo data; its assessments do not count for the success criteria by default.</summary>
+    public bool IsSynthetic { get; set; }
+
     public TestSessionStatus Status { get; set; }
 
     public int FlightCount { get; set; }

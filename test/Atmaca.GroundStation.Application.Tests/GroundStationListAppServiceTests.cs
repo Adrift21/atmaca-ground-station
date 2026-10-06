@@ -121,7 +121,7 @@ public abstract class GroundStationListAppServiceTests<TStartupModule> : GroundS
     [Fact]
     public async Task Dashboard_Summarises_The_Demo_Data()
     {
-        var dashboard = await _dashboardAppService.GetAsync();
+        var dashboard = await _dashboardAppService.GetAsync(includeSynthetic: true);
 
         dashboard.FlightsAnalysed.ShouldBe(8);
         dashboard.TotalFlightTime.ShouldBe(TimeSpan.FromSeconds(250 + 344 + 602 + 390 + 588 + 492 + 492 + 425));

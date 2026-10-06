@@ -852,3 +852,8 @@ pre.gs-script-diff .same { color: #8A93A6; }
 
 .gs-warn-text { color: #8A5A00; }
 .gs-block { display: block; margin-top: 2px; }
+
+/* Synthetic data (demo seed, normalized CSV import) and the DEMO label of the dashboard */
+.gs-synthetic { font-size: 11px; text-transform: lowercase; }
+.gs-demo { margin-left: 6px; font-weight: 700; letter-spacing: 0.04em; vertical-align: middle; }
+.gs-check-sm { font-size: 12.5px; font-weight: 400; color: #4A5368; white-space: nowrap; }

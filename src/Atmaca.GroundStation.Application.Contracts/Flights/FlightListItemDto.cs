@@ -29,4 +29,7 @@ public class FlightListItemDto
     public int? ParameterSetVersion { get; set; }
 
     public FlightResult OverallResult { get; set; }
+
+    /// <summary>Demo data or a normalized CSV import; not counted for the success criteria by default.</summary>
+    public bool IsSynthetic { get; set; }
 }

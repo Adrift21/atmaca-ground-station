@@ -1,7 +1,7 @@
 # Deviations from the RAD
 
 Where the implementation does not do exactly what the RAD (docs/RAD.pdf) or the mock-ups describe, and why.
-Use it to update the report or to decide on changes. Status: build steps 1–7 (October 2026).
+Use it to update the report or to decide on changes. Status: build steps 1–7 and the team decisions of October 2026.
 
 Kinds: **Deviation** – behaves differently from the RAD · **Gap** – not implemented (yet) · **Interpretation** –
 the RAD is ambiguous or silent and a choice was made · **Addition** – goes beyond the RAD.
@@ -60,12 +60,19 @@ not be armed with SB on EASY (A15).
 | T7 | UC-22 22.0.E1, Section 1.3 | Wind above the test limit. | The limit is a mean wind of 15 km/h (Section 1.3); gusts are recorded but do not set the flag. Flights of flagged sessions are left out of the dashboard criteria. The other test conditions of Section 1.3 (daylight, fully charged battery) are not recorded. | Interpretation | |
 | T8 | Mock-up "Test Sessions" | Objectives column lists only criteria; no flight count. | The column also counts free tasks (e.g. "SC-2 + 2 tasks"); a column with the number of linked flights and a "wind > 15 km/h" tag were added. | Addition | |
 | T9 | Mock-up "Test session" | "Export session report" | Disabled until step 9 (UC-25). | Gap | Build step 9. |
+| T10 | UC-22 | (silent) | The seeded demo sessions are marked synthetic: their assessments (e.g. SC-7 "Passed in Guest flights") count only when the dashboard includes synthetic data. | Addition | See D10. |
 
 ## Dashboard and success criteria (Table 1, Figure 17)
 
 The dashboard shows the state of every criterion. A criterion that asks for N trials uses the **latest N trials**:
 it is **Pass** when enough of them passed, **Fail** as soon as that can no longer be reached, and **Open** until then.
-Older trials drop out.
+Older trials drop out of the decision but stay visible: "4/5 in last 5 · 5 of 7 overall · last: …"; with fewer
+than N trials "2/2 so far, 3 needed · last: …" (all trials so far are the window).
+
+**Synthetic data** (team decision, October 2026): flights of the demo seed and of normalized-CSV imports, and the demo
+test sessions, are marked *synthetic* ("synthetic" tag on the Flights list, the flight page, the uploaded logs and
+the sessions). By default they count neither for the criteria nor for the other dashboard figures. The dashboard
+option "Include synthetic data" counts them and labels the page **DEMO**.
 
 | # | RAD | RAD says | Implementation | Kind | Why |
 |---|---|---|---|---|---|
@@ -76,8 +83,9 @@ Older trials drop out.
 | D5 | SC-5 | 3 trials at different distances: trigger within ±50 mAh, ≥ 20 % left (cross-checked with the charger). | A trial is a flight with a battery-threshold-error metric. It passes when the threshold error and the remaining capacity both pass. "Different distances" and the charger cross-check are session objectives. | Interpretation | |
 | D6 | SC-6 | 5 breach trials: return ≤ 1 s, overshoot ≤ 15 m / ≤ 5 m, control returned in Easy mode inside the release boundary. | All three fence metrics must pass. A fence-release event must follow, which shows that control was returned. | Interpretation | |
 | D7 | SC-8 | 10 min in Easy mode, landing with ≥ 20 % remaining. | Uses the latest flight of ≥ 10 min with no switch to Normal or Sport (mode-change events) and a known remaining capacity. | Interpretation | |
-| D8 | SC-9 | A 10-minute log is decoded and analysed in ≤ 60 s. | Measured on the server, from the start of decoding to the end of the analysis. Logs analysed before step 7 have no time. Until the decoder is connected (G2), only normalized-CSV imports are timed. | Interpretation | The figure depends on the server (step 8). |
-| D9 | Mock-up "Dashboard" | "Mandatory criteria passed 5 / 6"; SC-3, SC-4, SC-6 and SC-8 PASS. | All 10 tracked mandatory criteria are counted; the demo data gives 2 / 10 (SC-2, SC-7). | Deviation (mock-up) | The mock-up values were illustrative. |
+| D8 | SC-9 | A 10-minute log is decoded and analysed in ≤ 60 s. | Only blackbox logs decoded by the ground station count (never synthetic logs, not even with "Include synthetic data": a CSV import decodes nothing). Measured on the server, from the start of decoding to the end of the analysis. Until the decoder is connected (G2) SC-9 shows "Not yet tested". | Interpretation | The figure depends on the server (step 8). |
+| D9 | Mock-up "Dashboard" | "Mandatory criteria passed 5 / 6"; SC-3, SC-4, SC-6 and SC-8 PASS. | All 10 tracked mandatory criteria are counted. Without real flights the dashboard shows 0 / 10; with "Include synthetic data" the demo data gives 2 / 10 (SC-2, SC-7) under a DEMO label. | Deviation (mock-up) | The mock-up values were illustrative. |
+| D10 | Section 1.3, Table 1 | "Flight criteria are measured from blackbox logs analysed in the ground station." | Synthetic flights (demo seed, normalized CSV import) and demo sessions are excluded by default (see above). Existing data was marked by the migration: logs with a `demo/` blob or a `.csv` file name and their flights, and sessions without a creator (only the seeder creates such sessions). | Addition | Demo and test data must not look like progress of the real drone. |
 
 ## Ground station (earlier steps)
 

@@ -25,11 +25,16 @@ public interface IFlightLogDecoder
 /// <param name="FirmwareVersion">From the log header; null if the file does not say.</param>
 /// <param name="LogStartTime">UTC time of the first sample; null if the file does not say.</param>
 /// <param name="FramesLostPercent">Share of frames the decoder had to skip; null if unknown.</param>
+/// <param name="IsSynthetic">
+/// The samples did not come from a flight controller (normalized CSV import): the flights are marked synthetic and
+/// do not count for the success criteria by default.
+/// </param>
 public sealed record DecodedFlightLog(
     IReadOnlyList<NormalizedSample> Samples,
     string? FirmwareVersion,
     DateTime? LogStartTime,
-    double? FramesLostPercent);
+    double? FramesLostPercent,
+    bool IsSynthetic = false);
 
 /// <summary>The decoder needed for a file type cannot run (not installed, not integrated yet).</summary>
 public class DecoderUnavailableException : Exception

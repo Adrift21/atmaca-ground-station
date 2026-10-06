@@ -110,7 +110,8 @@ public class FlightLogAnalyser : DomainService
             }
 
             // The set chosen at upload, otherwise the version loaded on the drone when it flew (RAD P3).
-            flight.UseParameterSet(log.SafetyParameterSetId ?? await _loadedSets.FindLoadedAtAsync(log.DroneId, startTime));
+            flight.UseParameterSet(log.SafetyParameterSetId ?? await _loadedSets.FindLoadedAtAsync(log.DroneId, startTime))
+                .MarkSynthetic(log.IsSynthetic);
             flight.SetSummary(summary.Duration, summary.MaxDistance, summary.MaxAltitude, summary.ConsumedMah);
             await _sampleWriter.InsertAsync(ToTelemetry(flight.Id, samples, segment).ToList());
 

@@ -22,6 +22,7 @@ public class NormalizedCsvLogDecoder : IFlightLogDecoder, ITransientDependency
     {
         using var reader = new StreamReader(content, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
         var samples = NormalizedCsvReader.Read(reader);
-        return Task.FromResult(new DecodedFlightLog(samples, FirmwareVersion: null, LogStartTime: null, FramesLostPercent: null));
+        return Task.FromResult(new DecodedFlightLog(samples, FirmwareVersion: null, LogStartTime: null, FramesLostPercent: null,
+            IsSynthetic: true));
     }
 }

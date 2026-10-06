@@ -17,8 +17,10 @@ public class SuccessCriterionEvaluatorTests
             metrics.ToDictionary(m => m.Name, m => new MetricEvidence(m.Value, m.Passed)), null, null, false, false);
 
     private static CriterionStatus Status(string id, IEnumerable<FlightEvidence>? flights = null,
-        IEnumerable<LogEvidence>? logs = null, IEnumerable<AssessmentEvidence>? assessments = null) =>
-        SuccessCriterionEvaluator.Evaluate(flights ?? [], logs ?? [], assessments ?? []).Single(c => c.Criterion.Id == id);
+        IEnumerable<LogEvidence>? logs = null, IEnumerable<AssessmentEvidence>? assessments = null,
+        bool includeSynthetic = false) =>
+        SuccessCriterionEvaluator.Evaluate(flights ?? [], logs ?? [], assessments ?? [], includeSynthetic)
+            .Single(c => c.Criterion.Id == id);
 
     [Fact]
     public void Every_Tracked_Criterion_Is_Reported_In_Order()
@@ -61,7 +63,7 @@ public class SuccessCriterionEvaluatorTests
 
         var two = Status("SC-6", [Breach(1, true), Breach(2, true)]);
         two.State.ShouldBe(CriterionState.Open);
-        two.Summary.ShouldBe("2 of 5 trials done, 2 passed · last: response 0.7 s, overshoot 9.8 / 1.0 m (#2)");
+        two.Summary.ShouldBe("2/2 so far, 5 needed · last: response 0.7 s, overshoot 9.8 / 1.0 m (#2)");
 
         Status("SC-6", Enumerable.Range(1, 5).Select(n => Breach(n, true))).State.ShouldBe(CriterionState.Pass);
         Status("SC-6", [Breach(1, true), Breach(2, false)]).State.ShouldBe(CriterionState.Fail);
@@ -90,7 +92,22 @@ public class SuccessCriterionEvaluatorTests
         var status = Status("SC-4", [Failsafe(1, false), Failsafe(2, true), Failsafe(3, true), Failsafe(4, true)]);
 
         status.State.ShouldBe(CriterionState.Pass);
-        status.Summary.ShouldStartWith("3 of 3 trials passed · last: response 0.5 s (#4)");
+        status.Summary.ShouldBe("3/3 in last 3 · 3 of 4 overall · last: response 0.5 s (#4)");
+        (status.Trials, status.PassedTrials, status.TotalTrials, status.TotalPassed).ShouldBe((3, 3, 4, 3));
+    }
+
+    [Fact]
+    public void Trial_Criteria_Show_The_Window_And_All_Trials()
+    {
+        // SC-3: 4 of the latest 5 must pass; 7 trials so far, the two oldest outside the window.
+        FlightEvidence Rth(int number, bool passed) =>
+            Flight(number, (MetricNames.LandingError, passed ? 1.8 : 4.0, passed)) with { PilotRthStartDistance = 120 };
+
+        var status = Status("SC-3", [Rth(1, true), Rth(2, false), Rth(3, true), Rth(4, true), Rth(5, false), Rth(6, true), Rth(7, true)]);
+
+        status.State.ShouldBe(CriterionState.Pass);
+        status.Summary.ShouldBe("4/5 in last 5 · 5 of 7 overall · last: 1.8 m from take-off (#7)");
+        Status("SC-3").Summary.ShouldBe("No trials yet (5 needed)");
     }
 
     [Fact]
@@ -120,7 +137,7 @@ public class SuccessCriterionEvaluatorTests
 
         var status = Status("SC-5", [withCharge]);
         status.State.ShouldBe(CriterionState.Open);
-        status.Summary.ShouldBe("1 of 3 trials done, 1 passed · last: error 13 mAh, 20 % left (#1)");
+        status.Summary.ShouldBe("1/1 so far, 3 needed · last: error 13 mAh, 20 % left (#1)");
         Status("SC-5", [withoutCharge]).PassedTrials.ShouldBe(0);
     }
 
@@ -148,6 +165,36 @@ public class SuccessCriterionEvaluatorTests
         status.State.ShouldBe(CriterionState.Pass);
         status.Summary.ShouldBe("10.2 min log analysed in 4.2 s (LOG00012.TXT)");
         Status("SC-9", logs: [longLog, slowLog]).State.ShouldBe(CriterionState.Fail);
+        Status("SC-9", logs: [shortLog]).Summary.ShouldBe("No 10-minute blackbox log analysed yet");
+    }
+
+    [Fact]
+    public void SC_9_Counts_Only_Decoded_Blackbox_Logs()
+    {
+        // A normalized CSV import decodes nothing, so it never shows the analysis time of SC-9, not even in DEMO mode.
+        var csv = new LogEvidence("long_hover.csv", Day, TimeSpan.FromMinutes(12), TimeSpan.FromSeconds(1.2), IsSynthetic: true);
+
+        foreach (var includeSynthetic in new[] { false, true })
+        {
+            var status = Status("SC-9", logs: [csv], includeSynthetic: includeSynthetic);
+            (status.State, status.Summary).ShouldBe((CriterionState.Open, "Not yet tested"));
+        }
+    }
+
+    [Fact]
+    public void Synthetic_Flights_And_Demo_Sessions_Count_Only_When_Included()
+    {
+        var hover = Flight(1, (MetricNames.HoverSegmentDuration, 61, null), (MetricNames.HoverDriftRms, 1.2, true),
+            (MetricNames.HoverDriftMax, 2.4, true), (MetricNames.AltitudeHoldRms, 0.4, true)) with { IsSynthetic = true };
+        var demo = new AssessmentEvidence("SC-7", TestObjectiveResult.Passed, Day, Guid.NewGuid(), "Guest flights", IsSynthetic: true);
+
+        Status("SC-2", [hover]).State.ShouldBe(CriterionState.Open);
+        Status("SC-7", assessments: [demo]).State.ShouldBe(CriterionState.Open);
+        Status("SC-2", [hover], includeSynthetic: true).State.ShouldBe(CriterionState.Pass);
+        Status("SC-7", assessments: [demo], includeSynthetic: true).State.ShouldBe(CriterionState.Pass);
+
+        // A real flight counts in both modes.
+        Status("SC-2", [hover with { IsSynthetic = false }]).State.ShouldBe(CriterionState.Pass);
     }
 
     [Fact]

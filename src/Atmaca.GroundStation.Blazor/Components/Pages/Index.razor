@@ -19,7 +19,13 @@
             <div class="gs-hint">@L["Dashboard:AcrossSessions", Model.CompletedSessionCount]</div>
         </div>
         <div class="gs-card gs-kpi">
-            <div class="gs-kpi-label">@L["Dashboard:CriteriaPassed"]</div>
+            <div class="gs-kpi-label">
+                @L["Dashboard:CriteriaPassed"]
+                @if (Model.IncludesSynthetic)
+                {
+                    <span class="gs-tag warn gs-demo" title="@L["Dashboard:DemoHint"]">@L["Dashboard:Demo"]</span>
+                }
+            </div>
             <div class="gs-kpi-value">@Model.MandatoryPassed / @Model.MandatoryTotal</div>
             <div class="gs-hint">@(Model.MandatoryNotPassed.Count == 0 ? L["Dashboard:AllCriteriaPassed"] : L["Dashboard:CriteriaNotPassed", string.Join(", ", Model.MandatoryNotPassed)])</div>
         </div>
@@ -41,7 +47,17 @@
     <div class="gs-grid gs-grid-dashboard">
         <div class="gs-card gs-card-table">
             <div class="gs-card-head gs-card-head-pad">
-                <h3>@L["Dashboard:SuccessCriteria"]</h3>
+                <h3>
+                    @L["Dashboard:SuccessCriteria"]
+                    @if (Model.IncludesSynthetic)
+                    {
+                        <span class="gs-tag warn gs-demo" title="@L["Dashboard:DemoHint"]">@L["Dashboard:Demo"]</span>
+                    }
+                </h3>
+                <label class="gs-check gs-check-sm">
+                    <input type="checkbox" checked="@IncludeSynthetic" @onchange="ToggleSynthetic" />
+                    @L["Dashboard:IncludeSynthetic"]
+                </label>
             </div>
             <table class="gs-table gs-criteria">
                 <thead>
@@ -84,7 +100,13 @@
                     }
                 </tbody>
             </table>
-            <p class="gs-hint gs-card-foot">@L["Dashboard:CriteriaHint"]</p>
+            <p class="gs-hint gs-card-foot">
+                @L["Dashboard:CriteriaHint"]
+                @if (Model.SyntheticFlightCount > 0)
+                {
+                    @(" ")@L["Dashboard:SyntheticExcluded", Model.SyntheticFlightCount]
+                }
+            </p>
         </div>
 
         <div class="gs-card">
@@ -107,7 +129,7 @@
                     @foreach (var flight in Model.RecentFlights)
                     {
                         <tr class="gs-row-link" @onclick="() => OpenFlight(flight.Number)">
-                            <td><a href="/flights/@flight.Number"><b>#@flight.Number</b></a></td>
+                            <td class="gs-nowrap"><a href="/flights/@flight.Number"><b>#@flight.Number</b></a> <SyntheticTag Visible="flight.IsSynthetic" /></td>
                             <td class="gs-nowrap">@GsFormat.Date(Local(flight.StartTime))</td>
                             <td><PilotName Name="@flight.PilotName" Type="@flight.PilotType" /></td>
                             <td>@GsFormat.Duration(flight.Duration)</td>
@@ -131,6 +153,10 @@
 <UploadLogDialog Visible="UploadOpen" OnClosed="OnUploadClosedAsync" />
 
 @code {
+    /// <summary>"?synthetic=true": count demo data and normalized CSV imports as well (labelled DEMO).</summary>
+    [SupplyParameterFromQuery(Name = "synthetic")]
+    public bool IncludeSynthetic { get; set; }
+
     private DashboardDto? Model { get; set; }
     private bool CanUpload { get; set; }
     private bool UploadOpen { get; set; }
@@ -139,7 +165,16 @@
     {
         SetPageHeader(L["Menu:Dashboard"], L["Dashboard:Subtitle"]);
         CanUpload = await AuthorizationService.IsGrantedAsync(GroundStationPermissions.Flights.Upload);
-        Model = await DashboardAppService.GetAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Model = await DashboardAppService.GetAsync(IncludeSynthetic);
+    }
+
+    private void ToggleSynthetic(ChangeEventArgs e)
+    {
+        NavigationManager.NavigateTo(e.Value is true ? "/?synthetic=true" : "/");
     }
 
     private async Task OnUploadClosedAsync(bool stored)
@@ -147,7 +182,7 @@
         UploadOpen = false;
         if (stored)
         {
-            Model = await DashboardAppService.GetAsync();
+            Model = await DashboardAppService.GetAsync(IncludeSynthetic);
         }
     }
 

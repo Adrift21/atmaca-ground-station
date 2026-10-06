@@ -189,6 +189,9 @@ namespace Atmaca.GroundStation.Migrations
                     b.Property<int>("IndexInLog")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsSynthetic")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModificationTime")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("LastModificationTime");
@@ -342,6 +345,9 @@ namespace Atmaca.GroundStation.Migrations
 
                     b.Property<double?>("FramesLostPercent")
                         .HasColumnType("double precision");
+
+                    b.Property<bool>("IsSynthetic")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("LastModificationTime")
                         .HasColumnType("timestamp without time zone")
@@ -849,6 +855,9 @@ namespace Atmaca.GroundStation.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("IsDeleted");
+
+                    b.Property<bool>("IsSynthetic")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("LastModificationTime")
                         .HasColumnType("timestamp without time zone")

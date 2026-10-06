@@ -49,6 +49,9 @@ public class FlightAnalysisDto
     /// <summary>The set was chosen at upload; otherwise it is the one loaded on the drone at the time of the flight.</summary>
     public bool ParameterSetChosenAtUpload { get; set; }
 
+    /// <summary>Demo data or a normalized CSV import; not counted for the success criteria by default.</summary>
+    public bool IsSynthetic { get; set; }
+
     public double HomeLatitude { get; set; }
 
     public double HomeLongitude { get; set; }

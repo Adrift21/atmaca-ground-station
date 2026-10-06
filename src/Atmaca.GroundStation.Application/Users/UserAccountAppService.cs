@@ -69,7 +69,7 @@ public class UserAccountAppService : GroundStationAppService, IUserAccountAppSer
         user.SetIsActive(input.IsActive);
 
         (await _userManager.CreateAsync(user, input.Password)).CheckErrors();
-        user.MarkPasswordAsTemporary(Clock.Now);
+        user.MarkPasswordAsTemporary();
         (await _userManager.UpdateAsync(user)).CheckErrors();
         (await _userManager.SetRolesAsync(user, [input.Role])).CheckErrors();
         await CurrentUnitOfWork!.SaveChangesAsync();
@@ -120,7 +120,7 @@ public class UserAccountAppService : GroundStationAppService, IUserAccountAppSer
 
         (await _userManager.RemovePasswordAsync(user)).CheckErrors();
         (await _userManager.AddPasswordAsync(user, input.NewPassword)).CheckErrors();
-        user.MarkPasswordAsTemporary(Clock.Now);
+        user.MarkPasswordAsTemporary();
         (await _userManager.UpdateAsync(user)).CheckErrors();
         (await _userManager.SetLockoutEndDateAsync(user, null)).CheckErrors();
         (await _userManager.ResetAccessFailedCountAsync(user)).CheckErrors();

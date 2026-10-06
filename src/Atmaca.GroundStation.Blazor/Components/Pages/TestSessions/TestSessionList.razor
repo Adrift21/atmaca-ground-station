@@ -31,7 +31,7 @@
             @foreach (var session in Sessions)
             {
                 <tr class="gs-row-link" @onclick="() => NavigationManager.NavigateTo(SessionUrl(session.Id))">
-                    <td><a href="@SessionUrl(session.Id)"><b>@session.Name</b></a></td>
+                    <td><a href="@SessionUrl(session.Id)"><b>@session.Name</b></a> <SyntheticTag Visible="session.IsSynthetic" /></td>
                     <td class="gs-nowrap">@GsFormat.Date(Local(session.Date))</td>
                     <td>@session.Field</td>
                     <td>

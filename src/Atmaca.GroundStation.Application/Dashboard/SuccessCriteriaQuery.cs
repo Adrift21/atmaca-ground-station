@@ -36,7 +36,8 @@ public class SuccessCriteriaQuery : ITransientDependency
         _asyncExecuter = asyncExecuter;
     }
 
-    public async Task<IReadOnlyList<CriterionStatus>> EvaluateAsync()
+    /// <param name="includeSynthetic">Also count synthetic flights and demo sessions (see SuccessCriterionEvaluator).</param>
+    public async Task<IReadOnlyList<CriterionStatus>> EvaluateAsync(bool includeSynthetic = false)
     {
         var logs = await _asyncExecuter.ToListAsync((await _flightLogRepository.GetQueryableAsync())
             .Where(l => l.Status == FlightLogStatus.Analyzed || l.Status == FlightLogStatus.AnalyzedWithWarnings));
@@ -58,15 +59,16 @@ public class SuccessCriteriaQuery : ITransientDependency
             l.FileName,
             l.UploadedAt,
             flights.Where(f => f.FlightLogId == l.Id).Aggregate(TimeSpan.Zero, (sum, f) => sum + f.Duration),
-            l.AnalysisDuration));
+            l.AnalysisDuration,
+            l.IsSynthetic));
 
         var assessments = sessions
             .Where(s => s.Status == TestSessionStatus.Completed)
             .SelectMany(s => s.Objectives
                 .Where(o => o.CriterionId != null)
-                .Select(o => new AssessmentEvidence(o.CriterionId!, o.Result, s.Date, s.Id, s.Name)));
+                .Select(o => new AssessmentEvidence(o.CriterionId!, o.Result, s.Date, s.Id, s.Name, s.IsSynthetic)));
 
-        return SuccessCriterionEvaluator.Evaluate(comparable, logEvidence, assessments);
+        return SuccessCriterionEvaluator.Evaluate(comparable, logEvidence, assessments, includeSynthetic);
     }
 
     private static FlightEvidence ToEvidence(Flight flight)
@@ -94,6 +96,7 @@ public class SuccessCriteriaQuery : ITransientDependency
             DistanceOfFirst(e => e.Type == FlightEventType.LinkLost),
             flight.Events.Any(e => e.Type == FlightEventType.FenceRelease),
             flight.Events.Any(e => (e.Type is FlightEventType.ModeChange or FlightEventType.Override) &&
-                                   (e.Reason is "NORMAL" or "SPORT")));
+                                   (e.Reason is "NORMAL" or "SPORT")),
+            flight.IsSynthetic);
     }
 }

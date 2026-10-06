@@ -116,6 +116,17 @@ public class FlightLogStatusTests
     }
 
     [Fact]
+    public void Flights_Of_A_Synthetic_Log_Are_Synthetic()
+    {
+        var log = NewLog();
+        log.StartDecoding();
+        log.StartAnalysing(null, null, isSynthetic: true);
+
+        log.IsSynthetic.ShouldBeTrue();
+        log.AddFlight(Guid.NewGuid(), 1, 1, Guid.NewGuid(), DateTime.UtcNow, new HomePoint(41.17, 29.6, 0)).IsSynthetic.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Flight_Index_Must_Be_Unique_Within_The_Log()
     {
         var log = NewLog();

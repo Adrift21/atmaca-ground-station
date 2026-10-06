@@ -14,6 +14,7 @@ public sealed record MetricEvidence(double Value, bool? Passed);
 /// <param name="LinkLossDistance">Distance from home in metres where the RC link was lost, if it was.</param>
 /// <param name="HasFenceRelease">The fence released the drone, i.e. control was returned (SC-6).</param>
 /// <param name="LeftEasyMode">The pilot switched to Normal or Sport during the flight.</param>
+/// <param name="IsSynthetic">Demo data or a normalized CSV import, not a flight controller log.</param>
 public sealed record FlightEvidence(
     int Number,
     DateTime StartTime,
@@ -22,18 +23,23 @@ public sealed record FlightEvidence(
     double? PilotRthStartDistance,
     double? LinkLossDistance,
     bool HasFenceRelease,
-    bool LeftEasyMode);
+    bool LeftEasyMode,
+    bool IsSynthetic = false);
 
 /// <param name="RecordedTime">Total duration of the flights in the log.</param>
 /// <param name="AnalysisDuration">Time from the start of decoding to the end of the analysis.</param>
-public sealed record LogEvidence(string FileName, DateTime UploadedAt, TimeSpan RecordedTime, TimeSpan? AnalysisDuration);
+/// <param name="IsSynthetic">Not decoded from a blackbox log; never counts for SC-9.</param>
+public sealed record LogEvidence(string FileName, DateTime UploadedAt, TimeSpan RecordedTime, TimeSpan? AnalysisDuration,
+    bool IsSynthetic = false);
 
 /// <summary>An objective of a completed test session that names a success criterion.</summary>
+/// <param name="IsSynthetic">The session is demo data.</param>
 public sealed record AssessmentEvidence(string CriterionId, TestObjectiveResult Result, DateTime SessionDate,
-    Guid SessionId, string SessionName);
+    Guid SessionId, string SessionName, bool IsSynthetic = false);
 
 /// <param name="Summary">The latest measured value or assessment, in words.</param>
 /// <param name="Trials">Trials considered (at most <see cref="SuccessCriterion.Trials"/>).</param>
+/// <param name="TotalTrials">All trials of the criterion, also the older ones outside the latest N.</param>
 public sealed record CriterionStatus(
     SuccessCriterion Criterion,
     CriterionState State,
@@ -41,25 +47,30 @@ public sealed record CriterionStatus(
     int Trials,
     int PassedTrials,
     int? EvidenceFlightNumber = null,
-    Guid? EvidenceSessionId = null);
+    Guid? EvidenceSessionId = null,
+    int TotalTrials = 0,
+    int TotalPassed = 0);
 
 /// <summary>
 /// Status of every success criterion (RAD Table 1, dashboard Figure 17). Measured criteria use the metrics of the
 /// latest trials: a criterion with N trials passes when at least the required number of the latest N trials pass,
 /// fails as soon as that can no longer be reached, and is open before. Assessed criteria use the latest objective
-/// marked in a completed test session. Pure, so it can be unit-tested.
+/// marked in a completed test session. Synthetic flights and demo sessions count only when they are included; SC-9
+/// counts only logs decoded from a blackbox log. Pure, so it can be unit-tested.
 /// </summary>
 public static class SuccessCriterionEvaluator
 {
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
+    /// <param name="includeSynthetic">Also count synthetic flights and demo sessions (dashboard option, shown as DEMO).</param>
     public static IReadOnlyList<CriterionStatus> Evaluate(
         IEnumerable<FlightEvidence> flights,
         IEnumerable<LogEvidence> logs,
-        IEnumerable<AssessmentEvidence> assessments)
+        IEnumerable<AssessmentEvidence> assessments,
+        bool includeSynthetic = false)
     {
-        var newestFirst = flights.OrderByDescending(f => f.StartTime).ToList();
-        var assessmentList = assessments.ToList();
+        var newestFirst = flights.Where(f => includeSynthetic || !f.IsSynthetic).OrderByDescending(f => f.StartTime).ToList();
+        var assessmentList = assessments.Where(a => includeSynthetic || !a.IsSynthetic).ToList();
 
         return SuccessCriteriaCatalog.All.Select(criterion => criterion.Id switch
         {
@@ -129,16 +140,25 @@ public static class SuccessCriterionEvaluator
             1, passed ? 1 : 0, trial.Number);
     }
 
-    /// <summary>SC-9: the latest log of at least 10 minutes whose analysis time was measured.</summary>
+    /// <summary>
+    /// SC-9: the latest blackbox log of at least 10 minutes whose analysis time was measured. Synthetic logs never
+    /// count, not even when synthetic data is included: importing a normalized CSV does not decode anything.
+    /// </summary>
     private static CriterionStatus LogAnalysis(IEnumerable<LogEvidence> logs)
     {
         var criterion = SuccessCriteriaCatalog.LogAnalysis;
-        var trial = logs
+        var real = logs.Where(l => !l.IsSynthetic).ToList();
+        if (real.Count == 0)
+        {
+            return new CriterionStatus(criterion, CriterionState.Open, "Not yet tested", 0, 0);
+        }
+
+        var trial = real
             .Where(l => l.RecordedTime >= TimeSpan.FromMinutes(10) && l.AnalysisDuration != null)
             .MaxBy(l => l.UploadedAt);
         if (trial == null)
         {
-            return new CriterionStatus(criterion, CriterionState.Open, "No 10-minute log analysed yet", 0, 0);
+            return new CriterionStatus(criterion, CriterionState.Open, "No 10-minute blackbox log analysed yet", 0, 0);
         }
 
         var passed = trial.AnalysisDuration <= TimeSpan.FromSeconds(60);
@@ -147,26 +167,32 @@ public static class SuccessCriterionEvaluator
             $"({trial.FileName})", 1, passed ? 1 : 0);
     }
 
+    /// <summary>
+    /// A criterion with N trials: the latest N decide ("4/5 in last 5"); the count of all trials is shown as well
+    /// ("5 of 7 overall"). With fewer than N trials so far, all of them are the window ("2/2 so far, 3 needed").
+    /// </summary>
     private static CriterionStatus Trials(SuccessCriterion criterion, IReadOnlyList<FlightEvidence> flights,
         Func<FlightEvidence, bool> isTrial, Func<FlightEvidence, bool> passed, Func<FlightEvidence, string> detail)
     {
-        var trials = flights.Where(isTrial).Take(criterion.Trials).ToList();
-        if (trials.Count == 0)
+        var all = flights.Where(isTrial).ToList();
+        if (all.Count == 0)
         {
-            return new CriterionStatus(criterion, CriterionState.Open, $"0 of {criterion.Trials} trials done", 0, 0);
+            return new CriterionStatus(criterion, CriterionState.Open, $"No trials yet ({criterion.Trials} needed)", 0, 0);
         }
 
+        var trials = all.Take(criterion.Trials).ToList();
         var passes = trials.Count(passed);
+        var totalPassed = all.Count(passed);
         var failures = trials.Count - passes;
         var state = failures > criterion.Trials - criterion.RequiredPasses ? CriterionState.Fail
             : trials.Count < criterion.Trials ? CriterionState.Open
             : CriterionState.Pass;
         var latest = trials[0];
-        var count = state == CriterionState.Open
-            ? $"{trials.Count} of {criterion.Trials} trials done, {passes} passed"
-            : $"{passes} of {trials.Count} trials passed";
+        var count = trials.Count < criterion.Trials
+            ? $"{passes}/{trials.Count} so far, {criterion.Trials} needed"
+            : $"{passes}/{criterion.Trials} in last {criterion.Trials} · {totalPassed} of {all.Count} overall";
         return new CriterionStatus(criterion, state, $"{count} · last: {detail(latest)} (#{latest.Number})",
-            trials.Count, passes, latest.Number);
+            trials.Count, passes, latest.Number, TotalTrials: all.Count, TotalPassed: totalPassed);
     }
 
     private static CriterionStatus Assessed(SuccessCriterion criterion, IEnumerable<AssessmentEvidence> assessments)

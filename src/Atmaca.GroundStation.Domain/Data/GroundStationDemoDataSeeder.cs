@@ -316,7 +316,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         };
         user.SetIsActive(isActive);
         (await _userManager.CreateAsync(user, GroundStationConsts.AdminPasswordDefaultValue)).CheckErrors();
-        user.MarkPasswordAsTemporary(DateTime.UtcNow);
+        user.MarkPasswordAsTemporary();
         (await _userManager.UpdateAsync(user)).CheckErrors();
         (await _userManager.AddToRoleAsync(user, role)).CheckErrors();
     }
@@ -365,6 +365,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         params (string? CriterionId, string Description)[] objectives)
     {
         return new TestSession(_guidGenerator.Create(), name, start, field)
+            .MarkSynthetic()
             .SetTimes(start, end)
             .SetPeople("umut", "ali")
             .SetConditions(windSpeed, windGust, temperature)
@@ -379,7 +380,7 @@ public class GroundStationDemoDataSeeder : ITransientDependency
         var log = new FlightLog(_guidGenerator.Create(), fileName, checksum, fileSize, "demo/" + fileName, uploadedAt,
             drone.Id);
         log.StartDecoding();
-        log.StartAnalysing(DemoFirmwareVersion, framesLostPercent ?? 0);
+        log.StartAnalysing(DemoFirmwareVersion, framesLostPercent ?? 0, isSynthetic: true);
         log.CompleteAnalysis(warning);
         return log;
     }

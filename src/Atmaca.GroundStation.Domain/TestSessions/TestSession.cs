@@ -66,6 +66,9 @@ public class TestSession : FullAuditedAggregateRoot<Guid>
         Objectives = new List<TestObjective>();
     }
 
+    /// <summary>Demo data: its assessments do not count for the success criteria unless synthetic data is included.</summary>
+    public bool IsSynthetic { get; private set; }
+
     public TestSession(Guid id, string name, DateTime date, string field)
         : base(id)
     {
@@ -74,6 +77,12 @@ public class TestSession : FullAuditedAggregateRoot<Guid>
         SetField(field);
         Status = TestSessionStatus.Planned;
         Objectives = new List<TestObjective>();
+    }
+
+    public TestSession MarkSynthetic()
+    {
+        IsSynthetic = true;
+        return this;
     }
 
     [MemberNotNull(nameof(Name))]

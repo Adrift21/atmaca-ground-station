@@ -52,6 +52,9 @@ public class FlightLogDto
 
     public double? FramesLostPercent { get; set; }
 
+    /// <summary>Not a flight controller log (demo data, normalized CSV import); never counts for SC-9.</summary>
+    public bool IsSynthetic { get; set; }
+
     /// <summary>False for the demo logs, which have no stored file.</summary>
     public bool HasOriginal { get; set; }
 

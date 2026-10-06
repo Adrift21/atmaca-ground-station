@@ -17,6 +17,7 @@ else
             <h2>@Session.Name</h2>
             <div class="gs-editor-sub">
                 <span class="gs-tag @TestSessionList.StatusCss(Session.Status)">@L[$"Enum:TestSessionStatus.{Session.Status}"]</span>
+                <SyntheticTag Visible="Session.IsSynthetic" />
                 <span class="gs-muted">@GsFormat.DateTime(Local(Session.Date)) · @Session.Field</span>
             </div>
         </div>

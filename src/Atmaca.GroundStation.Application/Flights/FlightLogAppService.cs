@@ -189,7 +189,7 @@ public class FlightLogAppService : GroundStationAppService, IFlightLogAppService
         using (var uow = UnitOfWorkManager.Begin(requiresNew: true))
         {
             log = await _flightLogRepository.GetAsync(id, includeDetails: false);
-            log.StartAnalysing(decoded.FirmwareVersion, decoded.FramesLostPercent);
+            log.StartAnalysing(decoded.FirmwareVersion, decoded.FramesLostPercent, decoded.IsSynthetic);
             await _flightLogRepository.UpdateAsync(log);
             await uow.CompleteAsync();
         }
@@ -310,6 +310,7 @@ public class FlightLogAppService : GroundStationAppService, IFlightLogAppService
             FileSize = log.FileSize,
             Checksum = log.Checksum,
             Status = log.Status,
+            IsSynthetic = log.IsSynthetic,
             StatusMessage = log.StatusMessage,
             FirmwareVersion = log.FirmwareVersion,
             FramesLostPercent = log.FramesLostPercent,

@@ -14,6 +14,7 @@ using Volo.Abp.EntityFrameworkCore.Sqlite;
 using Volo.Abp.FeatureManagement;
 using Volo.Abp.Modularity;
 using Volo.Abp.PermissionManagement;
+using Volo.Abp.SettingManagement;
 using Volo.Abp.Uow;
 
 namespace Atmaca.GroundStation.EntityFrameworkCore;
@@ -44,6 +45,14 @@ public class GroundStationEntityFrameworkCoreTestModule : AbpModule
         {
             options.SaveStaticPermissionsToDatabase = false;
             options.IsDynamicPermissionStoreEnabled = false;
+        });
+        // Like features and permissions: otherwise ABP saves the static settings in a background task (Task.Run, with
+        // retries) on the single in-memory SQLite connection, concurrently with the seeder and the tests, and the
+        // connection is not thread-safe (intermittent failures, e.g. in SqliteConnection.Close() at shutdown).
+        Configure<SettingManagementOptions>(options =>
+        {
+            options.SaveStaticSettingsToDatabase = false;
+            options.IsDynamicSettingStoreEnabled = false;
         });
         context.Services.AddAlwaysDisableUnitOfWorkTransaction();
 

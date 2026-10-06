@@ -21,6 +21,7 @@ else
 {
     <div class="gs-analysis-head">
         <span class="gs-tag info">@L["Flights:Flight"] #@Flight.Number</span>
+        <SyntheticTag Visible="Flight.IsSynthetic" />
         <span>@Summary</span>
         <span class="gs-tag @ResultCss">@ResultText</span>
         <div class="gs-analysis-actions">

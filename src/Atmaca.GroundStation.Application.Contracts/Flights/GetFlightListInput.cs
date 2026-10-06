@@ -17,4 +17,7 @@ public class GetFlightListInput : PagedResultRequestDto
 
     /// <summary>Exclusive upper bound of the start time (UTC).</summary>
     public DateTime? To { get; set; }
+
+    /// <summary>Leave out synthetic flights (demo data, normalized CSV imports).</summary>
+    public bool ExcludeSynthetic { get; set; }
 }

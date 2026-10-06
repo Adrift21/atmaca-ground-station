@@ -30,6 +30,12 @@ public class DashboardDto
 
     /// <summary>IDs of the mandatory criteria that are not passed yet, in order.</summary>
     public List<string> MandatoryNotPassed { get; set; } = [];
+
+    /// <summary>Synthetic flights and demo sessions are counted: the dashboard is labelled DEMO.</summary>
+    public bool IncludesSynthetic { get; set; }
+
+    /// <summary>Synthetic flights that are not counted (a hint when the dashboard excludes them).</summary>
+    public int SyntheticFlightCount { get; set; }
 }
 
 public class CriterionStatusDto
@@ -53,6 +59,16 @@ public class CriterionStatusDto
     public int? EvidenceFlightNumber { get; set; }
 
     public Guid? EvidenceSessionId { get; set; }
+
+    /// <summary>Trials in the window of the latest N (criteria with several trials).</summary>
+    public int Trials { get; set; }
+
+    public int PassedTrials { get; set; }
+
+    /// <summary>All trials, also those older than the latest N.</summary>
+    public int TotalTrials { get; set; }
+
+    public int TotalPassed { get; set; }
 }
 
 public class NextSessionDto

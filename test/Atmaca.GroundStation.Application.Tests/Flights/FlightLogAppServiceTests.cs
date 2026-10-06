@@ -89,6 +89,8 @@ public abstract class FlightLogAppServiceTests<TStartupModule> : GroundStationAp
         listed.BatteryLabel.ShouldBe("B1");
         listed.TestSessionName.ShouldBe("Guest flights");
         listed.ParameterSetName.ShouldBe("Guest – Park");
+        listed.IsSynthetic.ShouldBeTrue("a normalized CSV import is synthetic");
+        analysed.IsSynthetic.ShouldBeTrue();
 
         // Evaluated against Guest – Park v2 (R 50 m, H 30 m) and B1 (3000 mAh), see samples/guest_fence.truth.json.
         flight.OverallResult.ShouldBe(FlightResult.Pass);
@@ -142,6 +144,19 @@ public abstract class FlightLogAppServiceTests<TStartupModule> : GroundStationAp
         flight.ParameterSet.Version.ShouldBe(2);
         flight.ParameterSetChosenAtUpload.ShouldBeFalse();
         flight.Metrics.ShouldContain(m => m.Name == MetricNames.FenceResponse);
+    }
+
+    [Fact]
+    public async Task Tests_Run_At_The_Fixed_Point_Of_The_Timeline()
+    {
+        // TestClock: uploads happen from 1 October 2026 on, before every demo script (November 2026), whatever today
+        // is. No fixed window after the epoch: the clock also counts the time the machine sleeps during a test run.
+        var uploaded = await UploadSampleAsync("hover_after_tuning");
+        var firstDemoScript = await WithUnitOfWorkAsync(async () =>
+            (await GetRequiredService<IRepository<ConfigurationScript, Guid>>().GetListAsync()).Min(s => s.GeneratedAt));
+
+        uploaded.UploadedAt.ShouldBeGreaterThanOrEqualTo(TestClock.Epoch);
+        uploaded.UploadedAt.ShouldBeLessThan(firstDemoScript);
     }
 
     [Fact]

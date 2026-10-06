@@ -76,7 +76,7 @@
                     <td class="gs-col-check" @onclick:stopPropagation="true">
                         <input type="checkbox" checked="@Selected.Contains(flight.Id)" @onchange="() => ToggleSelection(flight.Id)" />
                     </td>
-                    <td><a href="/flights/@flight.Number"><b>#@flight.Number</b></a></td>
+                    <td class="gs-nowrap"><a href="/flights/@flight.Number"><b>#@flight.Number</b></a> <SyntheticTag Visible="flight.IsSynthetic" /></td>
                     <td class="gs-nowrap">@GsFormat.DateTime(Local(flight.StartTime))</td>
                     <td><PilotName Name="@flight.PilotName" Type="@flight.PilotType" /></td>
                     <td>@(flight.BatteryLabel ?? "–")</td>

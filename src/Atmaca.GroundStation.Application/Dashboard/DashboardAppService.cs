@@ -34,12 +34,13 @@ public class DashboardAppService : GroundStationAppService, IDashboardAppService
         _successCriteriaQuery = successCriteriaQuery;
     }
 
-    public async Task<DashboardDto> GetAsync()
+    public async Task<DashboardDto> GetAsync(bool includeSynthetic = false)
     {
         var now = Clock.Now;
-        var flights = await _flightRepository.GetQueryableAsync();
+        var allFlights = await _flightRepository.GetQueryableAsync();
+        var flights = allFlights.Where(f => includeSynthetic || !f.IsSynthetic);
         var logs = await _flightLogRepository.GetQueryableAsync();
-        var sessions = await _testSessionRepository.GetQueryableAsync();
+        var sessions = (await _testSessionRepository.GetQueryableAsync()).Where(s => includeSynthetic || !s.IsSynthetic);
 
         var analysed =
             from f in flights
@@ -55,8 +56,9 @@ public class DashboardAppService : GroundStationAppService, IDashboardAppService
             .OrderBy(s => s.Date)
             .Select(s => new NextSessionDto { Id = s.Id, Name = s.Name, Date = s.Date, Field = s.Field }));
 
-        var (_, recentFlights) = await _flightListQuery.GetPageAsync(new GetFlightListInput(), 0, RecentFlightCount);
-        var criteria = await _successCriteriaQuery.EvaluateAsync();
+        var (_, recentFlights) = await _flightListQuery.GetPageAsync(
+            new GetFlightListInput { ExcludeSynthetic = !includeSynthetic }, 0, RecentFlightCount);
+        var criteria = await _successCriteriaQuery.EvaluateAsync(includeSynthetic);
         var mandatory = criteria.Where(c => c.Criterion.Mandatory).ToList();
 
         return new DashboardDto
@@ -77,11 +79,17 @@ public class DashboardAppService : GroundStationAppService, IDashboardAppService
                 State = c.State,
                 Summary = c.Summary,
                 EvidenceFlightNumber = c.EvidenceFlightNumber,
-                EvidenceSessionId = c.EvidenceSessionId
+                EvidenceSessionId = c.EvidenceSessionId,
+                Trials = c.Trials,
+                PassedTrials = c.PassedTrials,
+                TotalTrials = c.TotalTrials,
+                TotalPassed = c.TotalPassed
             }).ToList(),
             MandatoryPassed = mandatory.Count(c => c.State == CriterionState.Pass),
             MandatoryTotal = mandatory.Count,
-            MandatoryNotPassed = mandatory.Where(c => c.State != CriterionState.Pass).Select(c => c.Criterion.Id).ToList()
+            MandatoryNotPassed = mandatory.Where(c => c.State != CriterionState.Pass).Select(c => c.Criterion.Id).ToList(),
+            IncludesSynthetic = includeSynthetic,
+            SyntheticFlightCount = includeSynthetic ? 0 : await AsyncExecuter.CountAsync(allFlights.Where(f => f.IsSynthetic))
         };
     }
 }

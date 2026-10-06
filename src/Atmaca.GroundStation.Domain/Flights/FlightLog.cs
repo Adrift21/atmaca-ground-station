@@ -40,6 +40,12 @@ public class FlightLog : AuditedAggregateRoot<Guid>
     /// <summary>Time of the last successful analysis, from the start of decoding to the stored metrics (SC-9, NFR-P5).</summary>
     public TimeSpan? AnalysisDuration { get; private set; }
 
+    /// <summary>
+    /// Not recorded by a flight controller: demo data or a normalized CSV import. Its flights do not count for the
+    /// success criteria unless synthetic data is included, and the log never counts for SC-9.
+    /// </summary>
+    public bool IsSynthetic { get; private set; }
+
     public Guid DroneId { get; private set; }
 
     public Guid? PilotId { get; private set; }
@@ -106,12 +112,14 @@ public class FlightLog : AuditedAggregateRoot<Guid>
     }
 
     /// <summary>The decoder returned data.</summary>
-    public void StartAnalysing(string? firmwareVersion, double? framesLostPercent)
+    /// <param name="isSynthetic">The decoder did not read a flight controller log (see <see cref="IsSynthetic"/>).</param>
+    public void StartAnalysing(string? firmwareVersion, double? framesLostPercent, bool isSynthetic = false)
     {
         EnsureStatus(FlightLogStatus.Analysing, FlightLogStatus.Decoding);
 
         FirmwareVersion = Check.Length(firmwareVersion, nameof(firmwareVersion), FlightLogConsts.MaxFirmwareVersionLength);
         FramesLostPercent = framesLostPercent;
+        IsSynthetic = isSynthetic;
         Status = FlightLogStatus.Analysing;
     }
 
@@ -154,6 +162,7 @@ public class FlightLog : AuditedAggregateRoot<Guid>
             .LinkBattery(BatteryId)
             .LinkTestSession(TestSessionId)
             .UseParameterSet(SafetyParameterSetId)
+            .MarkSynthetic(IsSynthetic)
             .SetNotes(Notes);
         Flights.Add(flight);
         return flight;

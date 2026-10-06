@@ -21,7 +21,7 @@ public class TemporaryPasswordTests
         var user = NewUser();
         var setAt = new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Utc);
         user.SetLastPasswordChangeTime(setAt);           // ABP stores the time of the reset itself …
-        user.MarkPasswordAsTemporary(setAt);
+        user.MarkPasswordAsTemporary();
 
         user.MustChangePassword().ShouldBeTrue();
 
@@ -31,10 +31,21 @@ public class TemporaryPasswordTests
     }
 
     [Fact]
+    public void Only_Abp_Timestamps_Are_Compared()
+    {
+        // The caller's clock does not matter: a reset at an "old" time is still a temporary password.
+        var user = NewUser();
+        user.SetLastPasswordChangeTime(new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        user.MarkPasswordAsTemporary();
+
+        user.MustChangePassword().ShouldBeTrue();
+    }
+
+    [Fact]
     public void Abp_Flag_Is_Not_Used()
     {
         var user = NewUser();
-        user.MarkPasswordAsTemporary(DateTime.UtcNow);
+        user.MarkPasswordAsTemporary();
 
         // The open-source sign-in manager would refuse the login if this were true.
         user.ShouldChangePasswordOnNextLogin.ShouldBeFalse();

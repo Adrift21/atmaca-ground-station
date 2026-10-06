@@ -1,0 +1,11 @@
+@inherits GroundStationComponentBase
+
+@* Demo data or a normalized CSV import: not counted for the success criteria unless the dashboard includes it. *@
+@if (Visible)
+{
+    <span class="gs-tag grey gs-synthetic" title="@L["Synthetic:Hint"]">@L["Synthetic:Tag"]</span>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+}

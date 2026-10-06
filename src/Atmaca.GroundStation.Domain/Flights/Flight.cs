@@ -53,6 +53,9 @@ public class Flight : AuditedEntity<Guid>
     /// </summary>
     public Guid? SafetyParameterSetId { get; private set; }
 
+    /// <summary>From a synthetic log (demo data, normalized CSV import); see <see cref="FlightLog.IsSynthetic"/>.</summary>
+    public bool IsSynthetic { get; private set; }
+
     public HomePoint HomePoint { get; private set; }
 
     public ICollection<FlightEvent> Events { get; private set; }
@@ -124,6 +127,12 @@ public class Flight : AuditedEntity<Guid>
     public Flight UseParameterSet(Guid? safetyParameterSetId)
     {
         SafetyParameterSetId = safetyParameterSetId;
+        return this;
+    }
+
+    public Flight MarkSynthetic(bool isSynthetic)
+    {
+        IsSynthetic = isSynthetic;
         return this;
     }
 
