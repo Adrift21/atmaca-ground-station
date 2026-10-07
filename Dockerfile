@@ -10,6 +10,8 @@ ARG DOTNET_VERSION=10.0
 # ---------------------------------------------------------------------------------------------------------------------
 # blackbox_decode from INAV blackbox-tools (GPL-3.0), built unmodified from the release source. Ubuntu 24.04 like the
 # .NET runtime image, so the binary finds the same C library. Version and SHA-256 of the archive are updated together.
+# 9.0.0 is the latest release (there is no 9.1 release); that it decodes the logs of INAV 9.1.0 without errors is
+# checked with the first bench log (docs/inav-notes.md, open items).
 # ---------------------------------------------------------------------------------------------------------------------
 FROM ubuntu:24.04 AS decoder
 RUN apt-get update \

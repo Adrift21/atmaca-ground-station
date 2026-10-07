@@ -59,7 +59,11 @@ jobs:
       - name: Check the installation
         run: |
           set -x
-          grep -q '"status":"Healthy"' health.json
+          test "$(cat health.json)" = Healthy
+          # Development tools are not served on the server (unknown URL: error page 404)
+          for path in /health-ui /health-api /swagger/index.html /swagger/v1/swagger.json; do
+            curl -sk -o /dev/null -w '%{redirect_url}' "https://localhost$path" | grep -q 'httpStatusCode=404'
+          done
           test "$(docker compose ps -a --format '{{.Service}} {{.ExitCode}}' | grep '^migrator ')" = "migrator 0"
           test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/Account/Login)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = 308

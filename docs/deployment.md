@@ -10,7 +10,7 @@ definition runs on the cloud virtual machine of the demonstration and on a devel
 | Service | Image | Purpose |
 |---|---|---|
 | `db` | `postgres:18` | Database (volume `db`). Not reachable from outside. |
-| `migrator` | built (`migrator`) | Applies the database migrations and seeds the reference data (and, with `DEMO_DATA=true`, the mock-up data), then exits. Runs on every start, before the app. |
+| `migrator` | built (`migrator`) | Applies the database migrations and seeds the reference data (and, with `DEMO_DATA=true`, the mock-up data and demo accounts), then exits. Runs on every start, before the app. |
 | `app` | built (`app`) | Blazor Server application on port 8080 (inside the network only). Contains INAV's `blackbox_decode` 9.0.0, built unmodified from the blackbox-tools release source and run as a separate program (NFR-L6). |
 | `tiles` | `nginx:stable-alpine` | Cache for OpenStreetMap tiles shared by all users (NFR-E3). |
 | `proxy` | `caddy:2` | HTTPS on ports 80/443 with automatic certificates; forwards `/tiles/*` to `tiles`, everything else to `app`. |
@@ -40,8 +40,13 @@ docker compose ps                          # all services "running"/"healthy", m
 ```
 
 Open `https://gs.example.com` and sign in as `admin` with the initial password that `new-env.sh` printed
-(`INITIAL_PASSWORD` in `.env`). Every seeded account (admin and, with demo data, kaan, umut, ali, supervisor) must
-change this password at the first login; create the real accounts on the Users page.
+(`INITIAL_PASSWORD` in `.env`). The admin account must change this password at the first login; then create the real
+accounts on the Users page.
+
+**Demo data stays off on the server** (`DEMO_DATA=false`, written by `new-env.sh` for every site address except
+`localhost`). The demo seed creates the mock-up data *and* the accounts kaan, umut, ali, supervisor and test, whose names
+clash with the real accounts of the team, and switching `DEMO_DATA` off after the first start removes nothing. Decide
+before the first `docker compose up`; to get rid of seeded demo data later, the database volume has to be recreated.
 
 **Keep a copy of `.env` in a safe place** (password manager), not on the VM only. Its secrets are needed to use a
 restored database: `STRING_ENCRYPTION_PASSPHRASE` decrypts encrypted settings, and `POSTGRES_PASSWORD` only takes
@@ -56,7 +61,7 @@ effect when the database volume is created – changing it later does not change
 | `INITIAL_PASSWORD` | random | Initial password of the seeded accounts (at least 6 characters). |
 | `STRING_ENCRYPTION_PASSPHRASE` | random | ABP string encryption (encrypted settings). |
 | `OPENIDDICT_CERT_PASSPHRASE` | random | Protects the token signing certificate, created on the first start in `appdata/keys`. |
-| `DEMO_DATA` | `true` | Seeds the mock-up data (marked synthetic, not counted on the dashboard by default). Setting it to `false` later does not remove data that was already seeded. |
+| `DEMO_DATA` | `false` (`true` for localhost) | Seeds the mock-up data (marked synthetic) and the demo accounts kaan, umut, ali, supervisor, test, all with `INITIAL_PASSWORD`. Only for demonstrations on a separate installation; must be set before the first start (setting it to `false` later removes nothing). |
 | `TZ` | `Europe/Istanbul` | Time zone of the log files and the backup schedule (the database stores UTC). |
 | `BACKUP_TIME`, `BACKUP_KEEP_DAYS` | `03:00`, `14` | Daily backup time and how long backups are kept. |
 | `TILE_UPSTREAM`, `TILE_USER_AGENT` | OpenStreetMap | Tile server behind the cache and the User-Agent sent to it (the OSM policy asks for one that identifies the application). |
@@ -161,7 +166,8 @@ contact an administrator, who sets a temporary password on the Users page (UC-16
 
 ## Operation
 
-- Status: `docker compose ps`; health of the application: `https://gs.example.com/health-status`.
+- Status: `docker compose ps`; health of the application: `https://gs.example.com/health-status` (answers only
+  `Healthy`, `Degraded` or `Unhealthy`; `docker compose logs app` has the details).
 - Logs: `docker compose logs -f app` (container logs, 5 × 10 MB per service); application log files with 31 days of
   history in the `applogs` volume.
 - Decoder: `docker compose exec app blackbox_decode --version`.
@@ -175,7 +181,9 @@ contact an administrator, who sets a temporary password on the Users page (UC-16
   from the container network only; never publish port 8080.
 - The cookie keys and the token certificate are stored unencrypted in the `appdata` volume (ASP.NET Core logs a
   warning about it); the volume is readable by root only. Access to the VM is access to all data: SSH keys only.
-- `/swagger` and `/health-ui` are reachable without login (API calls themselves require authentication).
+- Swagger (`/swagger`) and the health dashboard (`/health-ui`) exist only in development: on the server they would show
+  the API and the internal state (database) without login. `/health-status` reports only the overall state; the HTTP
+  API itself requires authentication.
 
 ## Licences of the packaged software
 

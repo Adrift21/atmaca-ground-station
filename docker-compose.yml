@@ -44,7 +44,7 @@ services:
     environment:
       <<: *database
       GroundStation__InitialPassword: ${INITIAL_PASSWORD:?run etc/docker/new-env.sh first}
-      GroundStation__DemoData__IsEnabled: ${DEMO_DATA:-true}
+      GroundStation__DemoData__IsEnabled: ${DEMO_DATA:-false}
       OpenIddict__Applications__GroundStation_Swagger__RootUrl: https://${SITE_ADDRESS:-localhost}/
       TZ: ${TZ:-Europe/Istanbul}
     depends_on:

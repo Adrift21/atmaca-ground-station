@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -10,13 +10,23 @@ namespace Atmaca.GroundStation.Blazor.HealthChecks;
 
 public static class HealthChecksBuilderExtensions
 {
-    public static void AddGroundStationHealthChecks(this IServiceCollection services)
+    /// <summary>
+    /// /health-status for monitoring and the deployment checks. With <paramref name="withDetails"/> (development only)
+    /// it answers with the JSON of every check and the HealthChecks UI is available at /health-ui; otherwise only
+    /// "Healthy", "Degraded" or "Unhealthy" is reported, because the endpoint is reachable without login and the
+    /// details (checks, database state, timings) are internal information of the server.
+    /// </summary>
+    public static void AddGroundStationHealthChecks(this IServiceCollection services, bool withDetails)
     {
-        // Add your health checks here
         var healthChecksBuilder = services.AddHealthChecks();
         healthChecksBuilder.AddCheck<GroundStationDatabaseCheck>("GroundStation DbContext Check", tags: new string[] { "database" });
 
-        services.ConfigureHealthCheckEndpoint("/health-status");
+        services.ConfigureHealthCheckEndpoint("/health-status", withDetails);
+
+        if (!withDetails)
+        {
+            return;
+        }
 
         var configuration = services.GetConfiguration();
         var healthCheckUrl = configuration["App:HealthCheckUrl"];
@@ -41,20 +51,24 @@ public static class HealthChecksBuilderExtensions
         });
     }
 
-    private static IServiceCollection ConfigureHealthCheckEndpoint(this IServiceCollection services, string path)
+    private static IServiceCollection ConfigureHealthCheckEndpoint(this IServiceCollection services, string path,
+        bool withDetails)
     {
         services.Configure<AbpEndpointRouterOptions>(options =>
         {
             options.EndpointConfigureActions.Add(endpointContext =>
             {
-                endpointContext.Endpoints.MapHealthChecks(
-                    new PathString(path.EnsureStartsWith('/')),
-                    new HealthCheckOptions
-                    {
-                        Predicate = _ => true,
-                        ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse,
-                        AllowCachingResponses = false,
-                    });
+                var healthCheckOptions = new HealthCheckOptions
+                {
+                    Predicate = _ => true,
+                    AllowCachingResponses = false,
+                };
+                if (withDetails)
+                {
+                    healthCheckOptions.ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse;
+                }
+
+                endpointContext.Endpoints.MapHealthChecks(new PathString(path.EnsureStartsWith('/')), healthCheckOptions);
             });
         });
 

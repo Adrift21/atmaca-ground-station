@@ -165,9 +165,13 @@ public class GroundStationBlazorModule : AbpModule
         ConfigureUrls(configuration);
         ConfigureBundles(hostingEnvironment);
         Configure<MapOptions>(configuration.GetSection(MapOptions.SectionName));
-        ConfigureHealthChecks(context);
+        ConfigureHealthChecks(context, hostingEnvironment);
         ConfigureVirtualFileSystem(hostingEnvironment);
-        ConfigureSwaggerServices(context.Services);
+        if (hostingEnvironment.IsDevelopment())
+        {
+            // Swagger (/swagger) and the health UI (/health-ui) are reachable without login: development only.
+            ConfigureSwaggerServices(context.Services);
+        }
         ConfigureAutoApiControllers();
         ConfigureBlazorise(context);
         ConfigureRouter(context);
@@ -259,9 +263,9 @@ public class GroundStationBlazorModule : AbpModule
         });
     }
 
-    private void ConfigureHealthChecks(ServiceConfigurationContext context)
+    private void ConfigureHealthChecks(ServiceConfigurationContext context, IHostEnvironment hostingEnvironment)
     {
-        context.Services.AddGroundStationHealthChecks();
+        context.Services.AddGroundStationHealthChecks(withDetails: hostingEnvironment.IsDevelopment());
     }
 
     private void ConfigureVirtualFileSystem(IWebHostEnvironment hostingEnvironment)
@@ -374,11 +378,14 @@ public class GroundStationBlazorModule : AbpModule
         app.UseUnitOfWork();
         app.UseDynamicClaims();
         app.UseAuthorization();
-        app.UseSwagger();
-        app.UseAbpSwaggerUI(options =>
+        if (env.IsDevelopment())
         {
-            options.SwaggerEndpoint("/swagger/v1/swagger.json", "GroundStation API");
-        });
+            app.UseSwagger();
+            app.UseAbpSwaggerUI(options =>
+            {
+                options.SwaggerEndpoint("/swagger/v1/swagger.json", "GroundStation API");
+            });
+        }
         app.UseAuditing();
         app.UseAbpSerilogEnrichers();
         app.UseConfiguredEndpoints(builder =>

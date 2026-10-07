@@ -1,6 +1,21 @@
 # INAV facts verified so far (October 2026)
 
-Verify again against the docs of the exact INAV version flashed on the drone before using any of these in a template.
+The drone flies **INAV 9.1.0**. The section "INAV 9.1 – verified for the script template" below was checked in the INAV
+9.1.0 sources and in SITL and is the reference; where the early notes above it say something else, the 9.1 section
+applies. Verify again against the sources of the exact INAV version flashed on the drone before using anything here in
+a template.
+
+## Open items
+- **Decoder version (check with the first bench log).** The Docker image builds `blackbox_decode` from blackbox-tools
+  **9.0.0**, the latest release (January 2026); there is no 9.1 release of blackbox-tools, while the drone runs INAV
+  **9.1.0**. With the first bench log, check that 9.0.0 decodes it without errors: no "unsupported" or header messages,
+  frames decoded without a large loss, the firmware 9.1.0 read from the header, plausible values in the main CSV and a
+  GPS CSV produced. If it fails, build blackbox-tools from a newer commit (or a new release) and note the version here
+  and in the Dockerfile.
+- **Column names of the decoder CSV**: still unknown; the parser mapping is written from the first bench log
+  (CLAUDE.md open item).
+- **Logic-condition states / GVARs in the blackbox log**: would make the RTH reason exact instead of inferred.
+- **Blackbox data rate**: measure on the bench how many MB one minute uses at the chosen logging rate (16 MB flash).
 
 ## Flight controller target
 - Board: GEPRC TAKER F405 BLS 60A V2 stack – STM32F405, ICM42688-P gyro, BMP280 barometer, **16 MB onboard blackbox
@@ -11,37 +26,38 @@ Verify again against the docs of the exact INAV version flashed on the drone bef
   that gyro, baro and flash are detected (Configurator → Setup / Blackbox tabs).
 
 ## Programming Framework (logic conditions)
-Source: https://github.com/iNavFlight/inav/blob/master/docs/Programming%20Framework.md
-- Operations: 13 = Sticky (A = set, B = reset), 18 = Set GVAR, 22 = Override arming safety, 38 = Override RC channel
-  (A = channel, B = value)
-- Operand types: 0 = Value, 1 = RC channel, 2 = Flight, 3 = Flight mode, 4 = Logic condition, 5 = GVAR / PID, 6 = Waypoints
-- Flight operands: 1 = Home distance [m], 4 = Vbat [centi-volt], 7 = Current drawn [mAh], 8 = GPS sats,
-  12 = Altitude [cm], 17 = Is armed, 22 = Is RTH, 24 = Is failsafe
-- CLI line format (check in the docs of the target version): `logic <index> <enabled> <activator> <operation>
-  <operandA type> <operandA value> <operandB type> <operandB value> <flags>`
+**Superseded** by the section "INAV 9.1 – verified for the script template" below (CLI line format, operations,
+operand types and flight operands). The list that stood here came from the first notes of the project and had the
+**operand types wrong**: 5 = GVAR / PID and 6 = Waypoints, while INAV 9.1.0 (`logic_condition.h`, tag 9.1.0) has
+5 = GVAR, 6 = programming PID and 7 = waypoints (the INAV documentation table has the same error). Its operations
+(13 sticky, 18 set GVAR, 22 override arming safety, 38 override RC channel) and flight operands (1 home distance,
+4 Vbat, 7 mAh drawn, 8 GPS sats, 12 altitude, 17 is armed, 22 is RTH, 24 is failsafe) match the 9.1.0 source. The list
+was removed so that the wrong numbers cannot be used again.
 
-## Failsafe
+## Early notes from the INAV documentation (before 9.1 was chosen; see the 9.1 section)
+
+### Failsafe
 Source: https://github.com/iNavFlight/inav/blob/master/docs/Failsafe.md
 - `failsafe_procedure` = DROP | LAND | RTH | NONE  → ATMACA uses RTH (never DROP)
 - `failsafe_delay` (guard time), `failsafe_recovery_delay`, `failsafe_stick_threshold`
 - `failsafe_min_distance` + `failsafe_min_distance_procedure` (e.g. LAND when close to home)
 
-## Return to home
+### Return to home
 Source: https://github.com/iNavFlight/inav/wiki/Navigation-Mode:-Return-to-Home
 - `nav_rth_altitude` (cm), `nav_rth_alt_mode`, `nav_rth_climb_first`
 - `nav_rth_trackback_mode` = OFF | ON | FS, `nav_rth_trackback_distance` (max 2000 m)
 - `nav_disarm_on_landing`, `nav_land_detect_sensitivity`
 - Default behaviour: closer than 5 m from home → lands immediately
 
-## INAV 8 notes
+### INAV 8 notes
 Source: https://github.com/iNavFlight/inav/releases/tag/8.0.0
 - Geozones (inclusive/exclusive zones; actions AVOID, POS_HOLD, RTH, NONE) – fallback for the guest fence (RAD risk R4)
 - DJI O4: `enable_broken_o4_workaround` setting mentioned in the release notes
 
-## Blackbox
-- Decoder: https://github.com/iNavFlight/blackbox-tools (`blackbox_decode`, outputs CSV + GPS CSV/GPX, `--merge-gps`, `--index`)
-- 16 MB fills up faster at high logging rates: test once on the bench how many MB one minute uses at the chosen
-  logging rate, then download and erase the flash after every session.
+### Blackbox
+- Decoder: https://github.com/iNavFlight/blackbox-tools (`blackbox_decode`, outputs CSV + GPS CSV/GPX, `--merge-gps`, `--index`);
+  release 9.0.0 is used (see Open items).
+- 16 MB fills up faster at high logging rates: download and erase the flash after every session.
 
 ## INAV 9.1 – verified for the script template `inav-9.1` (October 2026)
 Sources: tag `9.1.0` of https://github.com/iNavFlight/inav (`src/main/fc/settings.yaml`,
