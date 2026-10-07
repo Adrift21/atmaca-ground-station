@@ -1,0 +1,133 @@
+<h2 id="s3-4">3.4. System Models</h2>
+<p>This section presents the analysis models of ATMACA: the use case model, the analysis object model, the dynamic model
+and the user interface. The models describe user-level concepts, not software classes, and were drawn in UML. The Visual
+Paradigm project submitted with this document contains the same diagrams; Figures 3, 4, 9 and 10 were updated in
+version 2.0.</p>
+
+<h3 id="s3-4-1">3.4.1. Use Case Model</h3>
+<p>The use case model is split into two diagrams, one for each subsystem. Figure 2 shows the air vehicle. Fly Drone is an
+abstract use case specialised by the three flight modes. It includes Monitor Flight Status and is extended by the two
+automatic returns, while the guest geofence extends Fly in Easy Mode. Owner Pilot and Guest Pilot are specialisations of
+Pilot, so every use case associated with Pilot is available to both, except where a use case is associated only with the
+Owner Pilot.</p>
+<figure class="w85"><img src="figures/fig02-uc-air-vehicle.png" alt=""><figcaption>Figure 2. Use case diagram of the ATMACA air vehicle.</figcaption></figure>
+<p>Figure 3 shows the ground station. Administrator is a specialisation of Analyst and therefore inherits all analysis
+functions. Upload Flight Log includes Analyze Flight Log, which uses the external Blackbox Decoder. Generate INAV
+Configuration Script reuses the validation rules of Manage Safety Parameter Sets. The air vehicle appears as an external
+hardware actor that produces the logs and receives the generated configuration through the INAV Configurator. The E-mail
+Server delivers the links of the password reset (UC-15, 15.2).</p>
+<figure class="w80"><img src="figures/fig03-uc-ground-station.png" alt=""><figcaption>Figure 3. Use case diagram of the ATMACA ground station.</figcaption></figure>
+
+<h3 id="s3-4-2">3.4.2. Object Model</h3>
+<p>The analysis object model is shown in two class diagrams. Figure 4 covers people, flights, test sessions and analysis
+results. A FlightLog is the uploaded file. One log may contain several Flights (one per arming). Each flight consists of
+TelemetrySamples, FlightEvents and PerformanceMetrics, and it is evaluated with the SafetyParameterSet version that was
+loaded on the drone at the time of the flight. Flights are linked to a Pilot, a Battery, a Drone and optionally to a
+TestSession, whose TestObjectives may name a flight as evidence. Logs, flights and sessions of demo or test data carry the
+<i>synthetic</i> flag and are left out of the success criteria. Figure 5 covers configuration and safety: each PilotProfile
+(the Owner and Guest transmitter models) refers to a SafetyParameterSet. The set aggregates the FenceRule, BatteryRthRule
+and ReturnSettings, and the ConfigurationScripts generated for a target Drone come from the set. Table 40 summarises the
+responsibility of each class.</p>
+<figure class="w100"><img src="figures/fig04-object-model-flights.png" alt=""><figcaption>Figure 4. Analysis object model – pilots, flights, test sessions and analysis results.</figcaption></figure>
+<figure class="w90"><img src="figures/fig05-object-model-safety.png" alt=""><figcaption>Figure 5. Analysis object model – configuration and safety rules.</figcaption></figure>
+<table class="grid">
+<caption>Table 40. Class dictionary of the analysis object model.</caption>
+<thead><tr><th style="width:21%">Class</th><th>Responsibility (user-level concept)</th></tr></thead>
+<tbody>
+<tr><td>User</td><td>A person with a ground-station account and a role (Administrator or Analyst).</td></tr>
+<tr><td>Pilot</td><td>A person who flies ATMACA; owner or guest; holds registration status and data consent; identified by a number that is never reused.</td></tr>
+<tr><td>Drone</td><td>The physical air vehicle with its firmware version and take-off weight; target of configuration.</td></tr>
+<tr><td>Battery</td><td>A labelled LiPo pack; nominal capacity and cycle count; used for the battery-RTH estimate.</td></tr>
+<tr><td>FlightLog</td><td>An uploaded blackbox file; keeps the original file, checksum and processing status.</td></tr>
+<tr><td>Flight</td><td>One arming-to-disarming period; summary values, overall pass/fail result and the parameter-set version it is evaluated with.</td></tr>
+<tr><td>HomePoint</td><td>Position recorded at arming; reference for distance, fence and landing error.</td></tr>
+<tr><td>TelemetrySample</td><td>Time-stamped values at 10 Hz: position, altitude, speed, attitude, voltage, current, mAh, mode, link quality.</td></tr>
+<tr><td>FlightEvent</td><td>A significant moment in a flight (arming, mode change, RTH start with reason, fence breach or release, landing, disarm).</td></tr>
+<tr><td>PerformanceMetric</td><td>A computed measure (for example position-hold drift) with value, unit, threshold and pass/fail.</td></tr>
+<tr><td>TestSession</td><td>A planned, completed or cancelled field test with weather, observer, recorder, checklist result and linked flights.</td></tr>
+<tr><td>TestObjective</td><td>A goal of a session: a success criterion or a free task, with its result (open, passed, failed) and optionally an evidence flight.</td></tr>
+<tr><td>PilotProfile</td><td>A transmitter model (Owner or Guest) with its allowed modes and locked switches.</td></tr>
+<tr><td>SafetyParameterSet</td><td>A named, versioned group of safety parameters assigned to profiles and pilots; the version loaded on a drone evaluates its flights.</td></tr>
+<tr><td>FenceRule</td><td>Radius, altitude, release margin and confirmation time of the guest geofence.</td></tr>
+<tr><td>BatteryRthRule</td><td>Capacity, reserve, landing allowance, return cost k, confirmation and warning times, critical cell voltage; computes T(d).</td></tr>
+<tr><td>ReturnSettings</td><td>RTH and fence-return altitudes, trackback distance, slowdown altitude, landing speeds, failsafe minimum distance, global maximum altitude, Easy-mode speed and climb limits.</td></tr>
+<tr><td>ConfigurationScript</td><td>A generated INAV CLI script for a drone and firmware version, with hash, author and time; the latest one defines the set loaded on the drone.</td></tr>
+</tbody></table>
+
+<h3 id="s3-4-3">3.4.3. Dynamic Model</h3>
+<p>The dynamic model consists of four sequence diagrams for the most important use cases, two state machines and one
+activity diagram. The sequence diagrams use boundary, control and entity objects in the analysis style [1].</p>
+<p>Figure 6 shows UC-18 and UC-19. The UploadForm boundary passes the file to the LogAnalysisControl, which creates the
+FlightLog entity, calls the external Blackbox Decoder and then creates the Flight entities with their events and metrics.
+This interaction revealed the need for the processing status attribute of FlightLog and for the <i>Analyzed with
+warnings</i> state.</p>
+<figure class="w80"><img src="figures/fig06-seq-upload.png" alt=""><figcaption>Figure 6. Sequence diagram – Upload Flight Log and Analyze Flight Log (UC-18, UC-19).</figcaption></figure>
+<p>Figure 7 shows UC-23 and UC-24. Validation happens twice: when the set is saved and again before a script is generated. The
+mapping template is selected by the firmware version (NFR-S2), and the script is recorded so that it is always known which
+configuration was loaded on the drone.</p>
+<figure class="w90"><img src="figures/fig07-seq-script.png" alt=""><figcaption>Figure 7. Sequence diagram – Generate INAV Configuration Script (UC-24).</figcaption></figure>
+<p>Figure 8 shows UC-11 on the air vehicle. The BatteryRthRule, realised as logic conditions, reads the consumed mAh and the
+home distance in every cycle. When T(d) is exceeded for the confirmation time, it overrides the RTH channel. The Navigation
+control object then performs the RTH procedure shared with UC-09.</p>
+<figure class="w90"><img src="figures/fig08-seq-battery.png" alt=""><figcaption>Figure 8. Sequence diagram – Return to Home on Low Battery (UC-11).</figcaption></figure>
+<p>Figure 9 shows UC-12 for a horizontal breach and the release of control inside the release boundary. The return flies at
+no less than the fence-return altitude. The figure also shows how the owner's cancel (UC-13) clears the latch.</p>
+<figure class="w85"><img src="figures/fig09-seq-fence.png" alt=""><figcaption>Figure 9. Sequence diagram – Enforce Guest Geofence with release and owner override (UC-12, UC-13).</figcaption></figure>
+<p>Figure 10 is the state machine of the air vehicle's control authority. From Disarmed, the drone becomes Armed only after
+the pre-arm checks. In flight it is either under Pilot control (Easy, Normal or Sport) or in one of the automatic states:
+Fence return, Automatic return or Landing. Automatic return records its reason (pilot, battery or failsafe) on entry and
+passes through the climb, trackback and fly-home sub-states before Landing. A landing at the end of a return slows down
+near the ground; a landing in place descends at the Easy-mode vertical speed limit. Guards on the transitions encode the
+priority rules of NFR-R2.</p>
+<figure class="w100"><img src="figures/fig10-state-authority.png" alt=""><figcaption>Figure 10. State machine – control authority of the air vehicle.</figcaption></figure>
+<p>Figure 11 shows the life cycle of a FlightLog in the ground station, including re-analysis after a decoder update.
+Figure 12 is an activity diagram of the decision that the air vehicle makes in every control cycle to choose who controls
+the drone. It is the reference for implementing and testing the logic conditions.</p>
+<div class="pair">
+<figure><img src="figures/fig11-state-flightlog.png" alt="" style="width:100%"><figcaption>Figure 11. State machine – FlightLog processing.</figcaption></figure>
+<figure><img src="figures/fig12-activity-arbitration.png" alt="" style="width:78%"><figcaption>Figure 12. Activity diagram – arbitration of control authority in each control cycle.</figcaption></figure>
+</div>
+
+<h3 id="s3-4-4">3.4.4. User Interface – Navigational Paths and Screen Mock-ups</h3>
+<p>ATMACA has two kinds of user interface. The pilot interface consists of the transmitter switches, voice alerts and the
+OSD in the goggles; it must work under stress and with a glance. The ground-station interface is a web application with a
+left navigation menu (Dashboard, Flights, Test Sessions, Safety Parameters, Pilots, Users), where the Pilots and Users entries
+are visible to Administrators only. The mock-ups were prepared as clickable HTML prototypes and are also submitted as a
+navigable PDF. Data shown in the mock-ups is illustrative; version 2.0 updates the dashboard, the parameter-set editor, the
+generated script and the transmitter layout to the decisions of October 2026.</p>
+<p>Figure 13 shows the navigational paths of the ground station. Every screen can be reached from the menu; the arrows show
+the additional paths created by buttons and links. The scenario numbers on the arrows show where each path is used.</p>
+<figure class="w85"><img src="figures/fig13-navigation.png" alt=""><figcaption>Figure 13. Navigational paths of the ground-station user interface.</figcaption></figure>
+<p><b>Pilot interface.</b> Figure 14 shows the transmitter layout shared by both profiles (NFR-U4), the channel of each switch
+and its effect in the Owner and Guest profiles (UC-01, UC-13). Figure 15 shows the OSD during SCN-01 at the moment the guest
+crosses the fence. The warning is shown in plain words in the centre (NFR-U3), and the coordinates in the lower left corner
+are recorded by the goggles for UC-14.</p>
+<figure class="w70"><img src="figures/fig14-transmitter.png" alt=""><figcaption>Figure 14. Pilot interface – transmitter switch layout in the Owner and Guest profiles.</figcaption></figure>
+<figure class="w70"><img src="figures/fig15-osd.png" alt=""><figcaption>Figure 15. Pilot interface – OSD in the goggles during a fence return (Guest profile, SCN-01).</figcaption></figure>
+<p><b>Ground station – entry and overview.</b> The login screen (Figure 16, UC-15) leads to the dashboard (Figure 17). Its
+"Forgot password?" link starts the password reset by e-mail (UC-15, 15.2) or, while no e-mail server is set up, asks the user
+to contact an administrator. The dashboard summarises the state of the project: number of flights and flight time, the
+status of each success criterion with the latest measured value, the next planned test session and the most recent flights.
+It supports NFR-U5, because the latest flight and the success criteria are one click away.</p>
+<figure class="w70"><img src="figures/fig16-login.png" alt=""><figcaption>Figure 16. Ground station – login screen (UC-15).</figcaption></figure>
+<figure class="w70"><img src="figures/fig17-dashboard.png" alt=""><figcaption>Figure 17. Ground station – dashboard.</figcaption></figure>
+<p><b>Flights and analysis.</b> The Flights screen (Figure 18) lists all flights with filters and opens the upload dialog of
+UC-18. After upload, the analysis progress is shown in the dialog (SCN-06). The flight-analysis screen (Figure 19, UC-20)
+combines the map, the metrics panel with pass/fail against the success criteria, the event timeline and the time-series
+charts with a shared cursor. Figure 20 shows the comparison of two flights from SCN-06 (UC-21).</p>
+<figure class="w70"><img src="figures/fig18-flights.png" alt=""><figcaption>Figure 18. Ground station – flights list with the upload dialog (UC-18).</figcaption></figure>
+<figure class="w70"><img src="figures/fig19-flight-analysis.png" alt=""><figcaption>Figure 19. Ground station – flight analysis (UC-20).</figcaption></figure>
+<figure class="w70"><img src="figures/fig20-compare.png" alt=""><figcaption>Figure 20. Ground station – comparison of two flights (UC-21, SCN-06).</figcaption></figure>
+<p><b>Test sessions.</b> Figure 21 shows a completed test session with its objectives, weather, observer, linked flights and
+notes (UC-22).</p>
+<figure class="w70"><img src="figures/fig21-session.png" alt=""><figcaption>Figure 21. Ground station – test session details (UC-22).</figcaption></figure>
+<p><b>Safety parameters and configuration.</b> Figure 22 shows the parameter-set editor at step 4 of SCN-07: the cross-parameter
+rule is violated and the message names the field, the limit and the rule (NFR-U6). The "Suggest k" button opens the
+estimate of alternative 23.1. Figure 23 shows the generated INAV 9.1 script with its header, the explanation of each logic
+condition and the copy and download actions (UC-24).</p>
+<figure class="w70"><img src="figures/fig22-parameter-set.png" alt=""><figcaption>Figure 22. Ground station – safety parameter set editor with a validation error (UC-23, SCN-07).</figcaption></figure>
+<figure class="w70"><img src="figures/fig23-script.png" alt=""><figcaption>Figure 23. Ground station – generated INAV configuration script (UC-24).</figcaption></figure>
+<p><b>Administration.</b> Figure 24 lists the pilot profiles with their transmitter profile, parameter set, SHGM registration
+and data consent (UC-17, NFR-L5). Figure 25 shows the user accounts and roles (UC-16).</p>
+<figure class="w70"><img src="figures/fig24-pilots.png" alt=""><figcaption>Figure 24. Ground station – pilot profiles (UC-17).</figcaption></figure>
+<figure class="w70"><img src="figures/fig25-users.png" alt=""><figcaption>Figure 25. Ground station – user accounts (UC-16).</figcaption></figure>

@@ -1,0 +1,169 @@
+<h1 id="ch1" class="newpage">1. Introduction</h1>
+<p>Small unmanned aerial vehicles have become everyday tools, yet the market is divided into two very different worlds.
+Consumer camera drones are easy and safe to fly but are closed systems whose behaviour cannot be inspected, modified or
+extended. Hobby-grade FPV (first-person view) drones are open, modular and agile, but they are built and tuned for
+experienced pilots, offer few automatic safety functions and are easily crashed by beginners. This document is the
+Requirements Analysis Document (RAD) of ATMACA, a graduation design project that aims to bring the safety and ease of use
+of consumer drones to an open-source FPV platform and to make its behaviour measurable through a web-based ground station.
+The RAD records the results of the requirements elicitation and analysis activities carried out by Group 20 [1].
+Version 2.0 also records the decisions taken in October 2026 while the ground station was built and the air-vehicle
+configuration was verified in simulation (firmware version, behaviour of the safety functions, evaluation of the success
+criteria, deployment); Appendix A lists every change since version 1.0.</p>
+
+<h2 id="s1-1">1.1. Purpose of the System</h2>
+<p>ATMACA is a GPS-assisted, safety-focused 6-inch FPV quadcopter and an accompanying web-based ground station. The purpose
+of the system is threefold:</p>
+<ul class="list">
+<li><b>Make an FPV drone safe for people who have never flown one.</b> With a dedicated guest profile on the transmitter, a
+beginner flies ATMACA in a position-holding Easy mode inside a virtual fence. If something goes wrong, the drone returns
+home or lands on its own.</li>
+<li><b>Keep full performance available for an experienced pilot.</b> The owner can switch to Normal (self-levelling) or
+Sport (fully manual acro) mode, while the automatic safety functions remain active in the background.</li>
+<li><b>Turn safety claims into measured facts.</b> Every flight is recorded by the flight controller. The ground station
+decodes the flight logs, plots the flight path and computes objective performance metrics such as position-hold drift,
+return-to-home landing error and the battery level at which automatic returns were triggered. It also turns the safety
+settings chosen by the team into a ready-to-load INAV configuration script, so that the configuration on the drone and
+the parameters in the ground station stay consistent.</li>
+</ul>
+<p>The aircraft runs the open-source INAV flight control firmware [2], version 9.1.0 (the stable release at the time of
+the analysis). ATMACA does not modify the firmware. It configures INAV's navigation stack and programs additional safety
+behaviour with INAV's Programming Framework (logic conditions) [3]. The ground station is developed by the team as a Blazor
+Server web application on the ABP Framework [4].</p>
+<p>ATMACA primarily supports UN Sustainable Development Goals SDG 4 (Quality Education, Target 4.4), SDG 9 (Industry,
+Innovation and Infrastructure, Target 9.5) and SDG 12 (Responsible Consumption and Production, Target 12.5) [5]. The
+justification is given in Section 3.3 under <i>Sustainable Development Goals (SDG) Alignment</i>.</p>
+
+<h2 id="s1-2">1.2. Scope of the System</h2>
+<p>The system consists of two subsystems that are developed and evaluated together: the ATMACA <b>air vehicle</b> (the
+assembled drone, its INAV configuration, its custom safety logic and the two transmitter profiles) and the ATMACA
+<b>ground station</b> (the web application, its database and its log-analysis and configuration-generation services). The
+following items are within the scope of the project:</p>
+<ul class="list">
+<li>Assembly, wiring and bench testing of one flight-ready prototype from the components listed in Table 3.</li>
+<li>Installation and configuration of INAV 9.1.0 (receiver, sensors, GPS and compass, battery and current sensor, OSD over
+the DJI O4 Pro video link, blackbox logging) and PID tuning based on blackbox logs.</li>
+<li>Three switch-selectable flight modes: Easy (GPS position and altitude hold with speed limits), Normal (self-levelling
+with altitude hold) and Sport (acro, no assistance).</li>
+<li>Two transmitter profiles on the RadioMaster TX15 (EdgeTX): Owner (all functions) and Guest (locked to Easy mode with the
+geofence permanently active).</li>
+<li>One-button controlled landing, return-to-home (RTH) on command, RTH with trackback on radio-link loss (failsafe), and a
+distance-aware automatic RTH on low battery implemented with INAV logic conditions.</li>
+<li>A switchable guest geofence (horizontal radius and altitude ceiling around the home point). After a breach it brings
+the drone back inside a release boundary and then returns control to the pilot. The owner can cancel automatic
+interventions from a dedicated switch position.</li>
+<li>Lost-drone recovery support: the last GPS coordinates are shown on the OSD, recorded by the goggles and sent as
+telemetry to the transmitter.</li>
+<li>Verification of the safety logic in INAV SITL (software in the loop) before flight, and staged flight testing (bench,
+first hover, navigation, safety functions, final test campaign) with the measurement of the success criteria in
+Section 1.3.</li>
+<li>Ground station features: user accounts with two roles (Administrator, Analyst) and password reset; pilot profiles;
+flight-log upload; decoding and analysis; flight-path map; charts and performance metrics; test-session records;
+versioned safety parameter sets; generation of INAV CLI configuration scripts; deployment with Docker Compose and daily
+backups. Flight comparison and report export are low-priority features delivered if time permits.</li>
+<li>Project documentation: this RAD, design documentation, final report (thesis), build and user guides, poster and
+presentation. Registration of the drone with the Turkish Directorate General of Civil Aviation (SHGM).</li>
+</ul>
+<p>The following items are explicitly out of the scope of the project:</p>
+<ul class="list">
+<li>Developing a flight controller, changing the INAV source code, or designing custom electronics, PCBs or a custom frame.
+Only off-the-shelf components and official firmware releases are used.</li>
+<li>Obstacle detection or avoidance of any kind. The drone has no obstacle sensors, so the return path relies on the
+configured return altitude, the trackback path and the pilot's judgement.</li>
+<li>Optical-flow or rangefinder sensors, precision landing, autonomous waypoint missions and follow-me functions. These are
+listed only as possible future work.</li>
+<li>Live telemetry streaming from the drone to the ground station, and writing configuration directly to the flight
+controller from the browser. The generated script is pasted into the INAV Configurator CLI by the administrator.</li>
+<li>Mobile applications, onboard image processing or artificial-intelligence functions, and video storage or streaming in
+the ground station.</li>
+<li>Operation beyond visual line of sight (BVLOS), at night, over crowds or for commercial purposes. A trainer (buddy-box)
+link between two transmitters and a lost-model buzzer are also out of scope (the buzzer is an optional add-on after the
+first flights).</li>
+<li>Supporting flight controllers or firmware other than the ATMACA configuration (for example Betaflight or ArduPilot
+logs). The data model allows more than one drone, but only one prototype is built and tested.</li>
+</ul>
+
+<h2 id="s1-3">1.3. Objectives and Success Criteria of the Project</h2>
+<p>The project pursues the following objectives:</p>
+<ul class="list">
+<li><b>O1 – Flight platform:</b> deliver a reliable, flight-ready 6-inch GPS quadcopter running INAV, with three flight modes
+and owner and guest profiles.</li>
+<li><b>O2 – Layered safety:</b> implement and verify automatic safety behaviour on three layers: the transmitter (guest
+profile), the firmware (battery RTH, guest geofence, override) and the failsafe (RTH with trackback on link loss).</li>
+<li><b>O3 – Measurable performance:</b> measure position hold, return-to-home accuracy, battery-triggered returns and flight
+time with objective metrics from flight logs.</li>
+<li><b>O4 – Ground station:</b> deliver a web application that stores and analyses flight logs, manages safety parameters,
+and generates consistent INAV configuration scripts.</li>
+<li><b>O5 – Documentation and compliance:</b> document the system so that it can be reproduced, and operate it in
+accordance with SHGM rules.</li>
+</ul>
+<p>The project will be considered successfully completed when all criteria in Table 1 marked as mandatory are met. Unless
+stated otherwise, flight criteria are measured from blackbox logs analysed in the ground station, in daylight, with a mean
+wind speed of at most 15 km/h, and with a fully charged 6S 3000 mAh battery. The last column states how the ground station
+decides each criterion (the dashboard of Figure 17).</p>
+<table class="grid">
+<caption>Table 1. Success criteria of the project.</caption>
+<thead><tr><th>ID</th><th>Criterion</th><th>Target / acceptance threshold</th><th>Evaluated in the ground station</th><th>Type</th></tr></thead>
+<tbody>
+<tr><td class="nowrap">SC-1</td><td>Flight readiness</td><td>5 consecutive flights covering Easy, Normal and Sport modes without unplanned landing, brown-out or hardware fault</td><td>Assessed: objective of a completed test session</td><td>Mandatory</td></tr>
+<tr><td>SC-2</td><td>Position hold (Easy mode)</td><td>During a 60 s hover with centred sticks: horizontal deviation ≤ 1.5 m RMS and ≤ 3 m maximum; altitude deviation ≤ 1 m RMS</td><td>Latest Easy hover segment with centred sticks of ≥ 60 s; all three values must pass</td><td>Mandatory</td></tr>
+<tr><td>SC-3</td><td>RTH on command</td><td>In ≥ 4 of 5 trials started ≥ 100 m from home: the drone lands ≤ 3 m from the take-off point (tape-measured) and disarms automatically</td><td>Trial: RTH started by the pilot ≥ 100 m from home, with a landing error. Tape measurement and disarm: session objectives</td><td>Mandatory</td></tr>
+<tr><td>SC-4</td><td>Failsafe RTH</td><td>In 3 trials (transmitter switched off ≥ 50 m from home): RTH starts ≤ 2 s after link loss, the drone lands ≤ 5 m from home, and the pilot regains control by moving the sticks when the link is restored</td><td>Trial: link loss ≥ 50 m from home; response ≤ 2 s and, if the RTH landed, ≤ 5 m from home. Regaining control: session objective</td><td>Mandatory</td></tr>
+<tr><td>SC-5</td><td>Battery RTH</td><td>In 3 trials at different distances: RTH is triggered within ±50 mAh of the computed threshold, and the drone lands with ≥ 20 % of nominal capacity remaining (≥ 600 mAh, cross-checked with the charger)</td><td>Trial: flight with a battery-threshold error; error and remaining capacity must pass. Distances and charger: session objectives</td><td>Mandatory</td></tr>
+<tr><td>SC-6</td><td>Guest geofence</td><td>In 5 breach trials: automatic return starts ≤ 1 s after the limit is exceeded; overshoot ≤ 15 m horizontally and ≤ 5 m vertically; control is returned in Easy mode inside the release boundary</td><td>All three fence metrics pass and a fence-release event follows the breach</td><td>Mandatory</td></tr>
+<tr><td>SC-7</td><td>Guest profile lock</td><td>With the guest profile active, no combination of switch positions selects Sport or Normal mode or disables the geofence (exhaustive switch test)</td><td>Assessed: objective of a completed test session</td><td>Mandatory</td></tr>
+<tr><td>SC-8</td><td>Endurance</td><td>≥ 10 min flight in Easy mode, landing with ≥ 20 % capacity remaining</td><td>Latest flight of ≥ 10 min without a switch to Normal or Sport, with a known remaining capacity</td><td>Mandatory</td></tr>
+<tr><td>SC-9</td><td>Log analysis</td><td>A 10-minute log is decoded and analysed in ≤ 60 s; the map, charts, events and metrics of SC-2 to SC-6 are produced automatically</td><td>Only blackbox logs decoded by the ground station, timed on the deployment server; "Not yet tested" before</td><td>Mandatory</td></tr>
+<tr><td>SC-10</td><td>Configuration generation</td><td>A generated script is accepted by the INAV CLI without errors, and a subsequent test flight shows the fence radius, fence altitude and battery threshold of the parameter set</td><td>Assessed: objective of a completed test session</td><td>Mandatory</td></tr>
+<tr><td>SC-11</td><td>Comparison and export</td><td>At least two flights can be compared side by side, and a flight report can be exported as PDF</td><td>Assessed: objective of a completed test session</td><td>Desirable</td></tr>
+<tr><td>SC-12</td><td>Documentation</td><td>RAD, design document, thesis, build guide, guest user guide, poster and presentation delivered on time; completed thesis submitted to the supervisor by 15 January 2027</td><td>Not tracked in the ground station</td><td>Mandatory</td></tr>
+</tbody></table>
+<p>A criterion that asks for N trials uses the <b>latest N trials</b>: it is <i>Pass</i> when enough of them passed,
+<i>Fail</i> as soon as that can no longer be reached and <i>Open</i> until then; older trials stay visible ("4/5 in last 5
+· 5 of 7 overall"). Flights of a test session with a mean wind above 15 km/h are not counted. Demo data and flights
+imported from the normalized CSV format used for testing are marked <i>synthetic</i> and never count towards the criteria;
+the dashboard can include them for demonstrations under a "DEMO" label.</p>
+
+<h2 id="s1-4">1.4. Definitions, Acronyms, and Abbreviations</h2>
+<dl class="defs">
+<div><dt>ABP</dt><dd>ABP Framework, an open-source application framework for ASP.NET Core used to build the ground station [4].</dd></div>
+<div><dt>AGL</dt><dd>Above Ground Level; height measured from the take-off point or the ground below the aircraft.</dd></div>
+<div><dt>BVLOS / VLOS</dt><dd>Beyond / Within Visual Line of Sight.</dd></div>
+<div><dt>CLI</dt><dd>Command Line Interface of INAV, reachable from the INAV Configurator; accepts text commands such as set, logic and save.</dd></div>
+<div><dt>CRSF</dt><dd>Crossfire serial protocol used between the ExpressLRS receiver and the flight controller.</dd></div>
+<div><dt>DVR</dt><dd>Digital Video Recorder; the recording function of the DJI Goggles N3.</dd></div>
+<div><dt>ELRS</dt><dd>ExpressLRS, an open-source radio-control link protocol (2.4 GHz in ATMACA) [6].</dd></div>
+<div><dt>ESC</dt><dd>Electronic Speed Controller; drives the brushless motors.</dd></div>
+<div><dt>FC</dt><dd>Flight Controller; the board running INAV (GEPRC TAKER F405, INAV target GEPRCF405).</dd></div>
+<div><dt>FPV</dt><dd>First-Person View; flying with live video from an onboard camera shown in goggles.</dd></div>
+<div><dt>GNSS / GPS</dt><dd>Global Navigation Satellite System / Global Positioning System.</dd></div>
+<div><dt>GS</dt><dd>Ground Station; the ATMACA web application.</dd></div>
+<div><dt>IMU</dt><dd>Inertial Measurement Unit (gyroscope and accelerometer).</dd></div>
+<div><dt>INAV</dt><dd>Open-source flight control firmware with GPS navigation functions [2].</dd></div>
+<div><dt>KVKK</dt><dd>Turkish Law No. 6698 on the Protection of Personal Data [7].</dd></div>
+<div><dt>LC</dt><dd>Logic condition of the INAV Programming Framework.</dd></div>
+<div><dt>LiPo</dt><dd>Lithium-polymer battery; ATMACA uses a 6-cell (6S) 3000 mAh pack.</dd></div>
+<div><dt>MSP</dt><dd>MultiWii Serial Protocol; used by INAV to send OSD data to the DJI air unit (MSP DisplayPort).</dd></div>
+<div><dt>NFR</dt><dd>Non-Functional Requirement.</dd></div>
+<div><dt>OSD</dt><dd>On-Screen Display; flight data overlaid on the FPV video.</dd></div>
+<div><dt>PID</dt><dd>Proportional–Integral–Derivative controller.</dd></div>
+<div><dt>RAD</dt><dd>Requirements Analysis Document.</dd></div>
+<div><dt>RC</dt><dd>Radio Control.</dd></div>
+<div><dt>RMS</dt><dd>Root Mean Square.</dd></div>
+<div><dt>RTH</dt><dd>Return To Home.</dd></div>
+<div><dt>SDG</dt><dd>Sustainable Development Goals, the 17 global goals adopted by the United Nations in 2015 [5].</dd></div>
+<div><dt>SHGM</dt><dd>Sivil Havacılık Genel Müdürlüğü, the Turkish Directorate General of Civil Aviation [8].</dd></div>
+<div><dt>SITL</dt><dd>Software In The Loop; running the flight firmware in a simulator on a computer.</dd></div>
+<div><dt>SMTP</dt><dd>Simple Mail Transfer Protocol; used to send password reset e-mails.</dd></div>
+<div><dt>UAV / İHA</dt><dd>Unmanned Aerial Vehicle (Turkish: İnsansız Hava Aracı).</dd></div>
+<div><dt>UC / SC / SCN / WP</dt><dd>Use Case / Success Criterion / Scenario / Work Package.</dd></div>
+<div><dt>VM</dt><dd>Virtual Machine; the cloud server that runs the ground station.</dd></div>
+</dl>
+
+<h2 id="s1-5">1.5. Overview</h2>
+<p>Chapter 2 describes how the problem is solved today (consumer drones, FPV firmware and existing log tools) and the
+weaknesses of these solutions. Chapter 3 presents the proposed system: an overview of its architecture, hardware and actors
+(3.1), the functional requirements as use cases and scenarios (3.2), the non-functional requirements and other constraints
+including the SDG alignment (3.3), and the analysis models (3.4): use case model, analysis object model, dynamic model
+(sequence diagrams, state machines and an activity diagram) and the user interface with navigational paths and screen
+mock-ups. Chapter 4 covers the project risks with their alternative plans and the project plan. Chapter 5 is a glossary of
+domain terms and Chapter 6 lists the references. Appendix A lists the changes of version 2.0.</p>

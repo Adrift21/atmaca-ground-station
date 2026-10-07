@@ -1,0 +1,177 @@
+<h2 id="s3-3">3.3. Nonfunctional Requirements</h2>
+<p>This section lists the quality attributes and constraints that are specific to ATMACA. Each requirement has an identifier
+so that it can be traced to tests. The keyword <i>shall</i> marks a binding requirement and <i>should</i> a desirable one.
+Requirements that would be valid for almost any software product are deliberately left out. Because a 1 kg flying system
+can injure people, reliability and safety carry the most weight in this section.</p>
+<div class="nfr">
+<div class="subhead">Usability</div>
+<p><b>NFR-U1</b> A guest with no flying experience shall be able to take off, hover, fly within the fence and land using only
+the throttle and pitch/roll sticks, the arm switch and the landing button, after a briefing of at most 10 minutes with the
+one-page guest guide.</p>
+<p><b>NFR-U2</b> In Easy mode, releasing the sticks shall bring the drone to a stop within 3 s from the maximum Easy speed,
+after which it holds position (consumer-drone feel). A centred throttle stick shall always mean "hold altitude".</p>
+<p><b>NFR-U3</b> The OSD shall show safety information in plain words rather than codes (for example "RTH LOW BATT",
+"FENCE", "AUTO OFF"). Each automatic intervention shall also be announced by voice on the transmitter, so that a pilot
+without goggles is informed.</p>
+<p><b>NFR-U4</b> The switch layout shall be identical in both profiles, so that the owner can coach a guest by referring to
+the same switches. Switches that are locked in the Guest profile shall have no effect at all.</p>
+<p><b>NFR-U5</b> In the ground station, the most frequent tasks (upload a log, open the latest flight, see whether a success
+criterion passed) shall be reachable in at most three clicks from the dashboard.</p>
+<p><b>NFR-U6</b> Validation messages in the ground station shall name the field, the allowed range and the violated rule
+(see SCN-07), rather than a generic error.</p>
+<p><b>NFR-U7</b> Ground-station pages shall be usable on a 13-inch laptop screen (≥ 1280 × 720) and should remain readable on
+a tablet in the field.</p>
+
+<div class="subhead">Reliability and safety</div>
+<p><b>NFR-R1</b> On radio-link loss, the air vehicle shall never stop the motors in flight (no DROP procedure, and no disarm
+because the throttle was low when the link was lost). It shall return home if a GNSS fix is available and otherwise perform
+a controlled landing.</p>
+<p><b>NFR-R2</b> Control authority shall follow a fixed priority: (1) failsafe, (2) critical-voltage landing, (3) the pilot's
+safety commands (landing button, RTH switch), (4) battery RTH, (5) geofence, (6) stick input in the selected mode. A
+lower-priority function shall never cancel a higher-priority one. While the failsafe is active, the descents in place are
+suspended so that the failsafe procedure flies alone. The owner's override (UC-13) can cancel only (4) and (5)
+(Figure 12).</p>
+<p><b>NFR-R3</b> Arming shall be blocked without a valid GNSS fix and recorded home point, because Easy mode, RTH and the
+fence depend on them.</p>
+<p><b>NFR-R4</b> The battery RTH shall leave at least the configured landing reserve (default 20 % of nominal capacity) at
+touchdown in the tested conditions (SC-5). The current sensor shall be calibrated against the charger with an error ≤ 5 %.</p>
+<p><b>NFR-R5</b> In the Guest profile, no single switch, combination of switches or stick input shall select Normal or Sport
+mode in flight, disable the fence or cancel an automatic intervention (SC-7). As a second barrier, a guest parameter set
+shall ignore the fence switch and the cancel position.</p>
+<p><b>NFR-R6</b> Trigger conditions shall be debounced (fence 1 s, battery 2 s) so that sensor noise and GNSS glitches do not
+cause oscillating interventions. Hysteresis between the fence and release boundaries shall be at least 5 m.</p>
+<p><b>NFR-R7</b> Every configuration change shall be verified in INAV SITL and on the bench with propellers removed before
+flight. The complete INAV configuration (diff all) shall be versioned in Git after every change.</p>
+<p><b>NFR-R8</b> The ground station shall store uploaded logs unchanged, with a SHA-256 checksum. A failed analysis shall never
+alter or delete existing flights. The database and the original log files shall be backed up daily and kept for 14 days on
+the server; the backups shall be copied regularly to a computer of the team, where they can be opened with the development
+setup. A restore shall be tested once before the final demonstration.</p>
+<p><b>NFR-R9</b> Script generation shall be deterministic: the same parameter-set version and firmware version shall always
+produce byte-identical scripts.</p>
+
+<div class="subhead">Performance</div>
+<p><b>NFR-P1</b> Easy-mode position hold: ≤ 1.5 m RMS and ≤ 3 m maximum horizontal deviation over 60 s in wind up to
+15 km/h (SC-2).</p>
+<p><b>NFR-P2</b> Latency of interventions: fence or battery RTH shall be engaged within 1 s after the debounce time has
+elapsed; failsafe RTH shall start within 2 s after the link is lost (SC-4, SC-6).</p>
+<p><b>NFR-P3</b> Endurance: at least 10 minutes of flight in Easy mode with the 6S 3000 mAh battery while keeping the landing
+reserve (SC-8).</p>
+<p><b>NFR-P4</b> Return accuracy: RTH landing within 3 m of the take-off point in at least 4 of 5 trials (SC-3).</p>
+<p><b>NFR-P5</b> Ground station: a 10-minute log (≤ 64 MB) shall be decoded and analysed within 60 s on the deployment server
+(SC-9). A flight-analysis page with up to 50,000 samples shall render within 3 s, using downsampled series for the
+charts.</p>
+<p><b>NFR-P6</b> The ground station shall support at least 5 concurrent users (team members and supervisor) without violating
+NFR-P5.</p>
+
+<div class="subhead">Supportability</div>
+<p><b>NFR-S1</b> All air-vehicle configuration artefacts (INAV diff all, logic-condition list, OSD layout, EdgeTX model files)
+shall be kept in the project Git repository with a change log, so that the drone can be restored from scratch.</p>
+<p><b>NFR-S2</b> The mapping from safety parameters to INAV CLI commands shall be isolated in versioned templates (one per
+supported INAV version; version 2.0 supports INAV 9.1). Supporting a new INAV version shall only require adding a template
+and its tests.</p>
+<p><b>NFR-S3</b> The ground station shall follow the layered architecture of the ABP Framework (domain, application,
+infrastructure, user interface). The metric calculations shall be covered by unit tests with reference logs (≥ 80 % line
+coverage of the metrics module).</p>
+<p><b>NFR-S4</b> The build guide and wiring diagram shall allow a person with basic soldering skills to rebuild the air
+vehicle.</p>
+
+<div class="subhead">Implementation</div>
+<p><b>NFR-I1</b> Flight firmware: the official INAV 9.1.0 release [20] (target GEPRCF405) without source modifications. Custom
+behaviour is implemented only through settings and the Programming Framework [3].</p>
+<p><b>NFR-I2</b> Transmitter: RadioMaster TX15 with EdgeTX [18]; radio link ExpressLRS 2.4 GHz with the RP3 V2 receiver
+[6].</p>
+<p><b>NFR-I3</b> Ground station: C# on .NET with the ABP Framework, Blazor Server user interface, Entity Framework Core and
+PostgreSQL [4]. Maps use Leaflet [16] and charts uPlot [19]; flight logs are decoded with INAV <code>blackbox_decode</code>
+[15], pinned to one release: blackbox-tools 9.0.0, the latest release (there is none for 9.1); that it decodes INAV 9.1.0
+logs without errors is verified with the first bench log.</p>
+<p><b>NFR-I4</b> The air vehicle shall use the components of Table 3. Any substitution shall be recorded with a compatibility
+check (voltage, connector, mounting).</p>
+
+<div class="subhead">External interfaces</div>
+<p><b>NFR-E1</b> Log input: INAV blackbox files (.TXT/.BBL/.BFL) as downloaded from the flight-controller flash with the INAV
+Configurator. The decoder output is CSV (main data and GNSS) per flight.</p>
+<p><b>NFR-E2</b> Configuration output: a UTF-8 plain-text INAV CLI script, one command per line, ending with save, and
+accepted by the CLI tab of the INAV Configurator.</p>
+<p><b>NFR-E3</b> Map tiles: OpenStreetMap tiles over HTTPS with the required attribution and with a tile cache shared by all
+users, in accordance with the tile usage policy [17]. The tile provider shall be configurable.</p>
+<p><b>NFR-E4</b> On the aircraft: CRSF between receiver and flight controller (with telemetry back to the transmitter), MSP
+DisplayPort between flight controller and DJI O4 Pro, and a UART link to the M10 GNSS module with I²C to its compass.</p>
+<p><b>NFR-E5</b> Report export: PDF for human-readable reports and CSV (comma-separated, UTF-8, SI units) for metrics.</p>
+<p><b>NFR-E6</b> E-mail (optional): password reset links are sent through an SMTP server that an Administrator sets up in the
+ground station.</p>
+
+<div class="subhead">Packaging</div>
+<p><b>NFR-K1</b> The air vehicle shall be delivered ready to fly, with the two transmitter profiles installed, a laminated
+switch card and the one-page guest guide.</p>
+<p><b>NFR-K2</b> The ground station shall be delivered as a Git repository with a Docker Compose definition (application
+including the decoder, PostgreSQL, map-tile cache, HTTPS proxy and backup service) that starts the complete system with a
+single command once a configuration file with the installation's secrets has been created, and shall be deployed on a
+cloud virtual machine located in Turkey for the demonstration.</p>
+<p><b>NFR-K3</b> The configuration package (INAV diff, logic conditions, OSD layout, EdgeTX models) shall be delivered as a
+versioned folder in the same repository.</p>
+
+<div class="subhead">Legal</div>
+<p><b>NFR-L1</b> The air vehicle belongs to the SHGM HA0 class (500 g – 4 kg) and shall be registered in the SHGM UAV
+registration system before its first outdoor flight. Every person who flies it shall be registered as required by
+SHT-İHA [8].</p>
+<p><b>NFR-L2</b> Hobby flights shall respect the SHT-İHA conditions for HA0: at most 120 m (400 ft) above ground, within visual
+line of sight and at most 500 m horizontally from the pilot, between sunrise and sunset, outside prohibited zones (for
+example within 5 NM / 9 km of airports) and not over crowds [8]. The global maximum altitude in every parameter set shall
+therefore be at most 120 m.</p>
+<p><b>NFR-L3</b> Because the pilot wears goggles, every flight shall have a safety observer who keeps the drone in direct
+visual line of sight and can warn the pilot.</p>
+<p><b>NFR-L4</b> The radio links shall be operated in the regulatory region setting for Turkey, within the output-power limits
+that apply to licence-exempt short-range devices.</p>
+<p><b>NFR-L5</b> The ground station processes personal data (names, flight locations and times). It shall comply with KVKK
+Law No. 6698 [7]: collect only the data needed, obtain explicit consent from guest pilots, restrict access to authenticated
+users over HTTPS, and erase or anonymise a pilot's data on request (UC-17). Deleting a user or pilot only hides it from the
+lists, so that the history of flights stays traceable; personal data is removed by the erasure. The server is located in
+Turkey, so personal data is not transferred abroad. Copies of the data exist only in the backups on the server (14 days)
+and on the encrypted computer of one Administrator (30 days); they are deleted at the end of the project. Erased data
+leaves the backups when these expire. Application log files are kept for 31 days.</p>
+<p><b>NFR-L6</b> Open-source licences shall be respected. INAV and the blackbox tools are GPL-3.0 and are used unmodified
+(the decoder is built from the release source and runs as a separate process); the ABP Framework is LGPL-3.0; Leaflet is
+BSD-2-Clause; uPlot is MIT; OpenStreetMap data requires the attribution "© OpenStreetMap contributors".</p>
+</div>
+
+<div class="subhead">Other constraints</div>
+<p><b>Health and safety.</b> LiPo batteries shall be charged in a fire-resistant bag and never left unattended while
+charging. They shall be stored at storage voltage (≈ 3.8 V per cell), and damaged packs shall be retired. The first
+power-up after any wiring change shall use a smoke stopper. Bench tests shall be performed without propellers. During
+flights, people shall stay at a safe distance from the take-off point and flight path, and a first-aid kit shall be
+available at the field.</p>
+<p><b>Environmental.</b> Damaged LiPo batteries and electronic parts shall be discharged and returned to e-waste collection
+points, not household waste. The modular design allows broken parts (arms, propellers, motors) to be replaced individually
+instead of replacing the aircraft. Flights shall avoid wildlife areas and noise-sensitive places.</p>
+<p><b>Social and ethical.</b> ATMACA lowers the barrier for non-experts to experience FPV flight safely and makes the
+behaviour of the safety functions transparent. The camera shall not be used to record identifiable people or private
+property without consent. The drone carries no payload and is not intended for surveillance. ATMACA does not automate an
+existing human job, so no negative employment impact is expected.</p>
+<p><b>Economic.</b> The project is self-funded; the video system and the goggles are the most expensive components. The
+staged test plan, spare parts budget and conservative test limits are designed to protect this investment (see Table 41).
+The ground station runs on one small virtual machine.</p>
+
+<div class="subhead">Sustainable Development Goals (SDG) Alignment</div>
+<p><b>SDG 4 – Quality Education</b> (Target 4.4: increase the number of youth and adults who have relevant skills, including
+technical and vocational skills, for employment and entrepreneurship): ATMACA is an open, fully documented learning
+platform. The Guest profile, geofence and automatic returns (UC-01, UC-04, UC-12) let people without experience practise
+real flight safely, and the measured results in the ground station (UC-19, UC-20) show learners why the drone behaves as it
+does. The build guide and configuration package (NFR-S1, NFR-K3) allow others to reproduce the system. Beneficiaries are
+the guest pilots, the two team members who are new to the drone domain, and future students. Contribution: direct at a
+small scale.</p>
+<p><b>SDG 9 – Industry, Innovation and Infrastructure</b> (Target 9.5: enhance scientific research and upgrade the
+technological capabilities of industrial sectors): Unmanned aerial systems are a fast-growing sector in Turkey. ATMACA
+contributes an evaluated approach to configurable, person-aware safety on an open-source flight stack (UC-11, UC-12,
+UC-13), together with a method and a tool for verifying it objectively from flight logs (UC-19, UC-23, UC-24). This builds
+engineering capability in embedded systems, navigation and safety-critical design within the team. Contribution: indirect,
+through skills and a reusable method.</p>
+<p><b>SDG 12 – Responsible Consumption and Production</b> (Target 12.5: substantially reduce waste generation through
+prevention, reduction, recycling and reuse): Most hobby drones that become waste are crashed or lost by inexperienced
+pilots. ATMACA's failsafe, battery RTH and geofence (UC-10, UC-11, UC-12) prevent the most common loss scenarios, and
+lost-drone recovery (UC-14) reduces abandoned aircraft and LiPo batteries in nature. The repairable modular hardware extends
+the product's life. Contribution: direct for the prototype, indirect through the published approach.</p>
+<p><b>Possible negative impacts and mitigation.</b> Drones consume batteries that become hazardous waste, may disturb wildlife
+and people with noise, and can raise privacy concerns. ATMACA mitigates these through battery care and proper disposal
+(Environmental), flight rules and observers (NFR-L2, NFR-L3), and privacy rules for the camera and the ground-station data
+(NFR-L5). The ground station runs on a small virtual machine, and its energy use is negligible compared with the
+benefits.</p>

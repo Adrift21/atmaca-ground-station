@@ -4,7 +4,8 @@ Bu klasör, yer istasyonunun Claude Code ile geliştirilmesi için hazırlandı.
 
 ## İçerik
 - `CLAUDE.md` – Claude Code'un her oturumda okuyacağı proje özeti: mimari, varlıklar, kurallar, iş sırası
-- `docs/RAD.pdf`, `docs/UI_Mockups.pdf` – gereksinimler ve tıklanabilir ekran tasarımları
+- `docs/RAD.pdf` (sürüm 2.0, kaynağı `docs/rad/`), `docs/UI_Mockups.pdf` – gereksinimler ve tıklanabilir ekran tasarımları;
+  sürüm 1.0: `docs/RAD-v1.0.pdf`
 - `docs/inav-notes.md` – şimdiye kadar doğrulanan INAV bilgileri (script üreteci için)
 - `mockups/mockups.html` – arayüzün renk/düzen referansı (tarayıcıda açılır)
 - `tools/synthlog.py` – değerleri bilinen sentetik uçuş logları üretir

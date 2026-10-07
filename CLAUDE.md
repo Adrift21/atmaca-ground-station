@@ -13,7 +13,8 @@ running INAV, plus this **web-based ground station**. The ground station:
 
 The drone is not built yet. Everything here must work **without the drone**: use the synthetic flights in `samples/`.
 
-Authoritative requirements: `docs/RAD.pdf`
+Authoritative requirements: `docs/RAD.pdf` – version 2.0 (October 2026, source and build in `docs/rad/`); version 1.0 is
+`docs/RAD-v1.0.pdf`, and the decisions between them are in `docs/rad-deviations.md` and `docs/rad-report-changes.md`
 - Use cases UC-15 … UC-25 (Section 3.2.1), scenarios SCN-06 … SCN-08
 - Non-functional requirements (Section 3.3) – especially NFR-R8, R9, P5, S2, S3, E1–E5, L5 (KVKK)
 - Analysis object model: Figures 4–5 and the class dictionary table
@@ -120,6 +121,8 @@ Port `check_truth.py` to xUnit: the C# engine must reproduce every value in `sam
 
 ## Open items (ask the user / resolve later)
 - Real `blackbox_decode` CSV column names → write the parser mapping when the first bench log exists.
+- Decoder version: the image builds blackbox-tools **9.0.0** (latest release, no 9.1 release) for INAV 9.1.0 logs →
+  check with the first bench log that it decodes without errors (`docs/inav-notes.md`, open items).
 - ~~INAV version that will be flashed on the drone~~ → decided: **INAV 9.1.0** (stable; target GEPRCF405), script
   template `inav-9.1`. Deviations from the RAD caused by INAV 9.1 are listed in `docs/rad-deviations.md`.
 - Whether logic-condition states / GVARs appear in blackbox logs (would make the RTH reason exact instead of inferred).

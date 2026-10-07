@@ -1,0 +1,618 @@
+# Use cases of RAD 2.0 (rendered by build.js). Format:
+#   == <id> <title>          table, primary, secondary, priority, description, trigger: one line each
+#   pre: / post:             one line per condition
+#   flow|alt|exc <title>     followed by "- " steps; "alt –" when there is none
+# Field values are HTML.
+
+== UC-01 Select Pilot Profile
+table: 7
+primary: Pilot
+secondary: –
+priority: High
+description: Before a flight, the pilot selects the transmitter profile that matches the person who will fly. The Owner profile enables all flight modes and switches. The Guest profile fixes the flight-mode channel to Easy, keeps the geofence permanently enabled and disables Sport mode and the cancel position. As a second barrier, a guest parameter set on the drone ignores the cancel position and the fence switch, even if the owner profile is used by mistake.
+trigger: A flight session is about to start or the person holding the transmitter changes.
+pre: PRE-1. The transmitter is switched on and both profiles (ATMACA-OWNER, ATMACA-GUEST) are installed and bound to the drone's receiver.
+pre: PRE-2. The drone is disarmed.
+post: POST-1. The selected profile is active and its name is shown on the transmitter screen.
+post: POST-2. The drone receives only the channel values allowed by the selected profile; the OSD shows the profile name.
+flow 1.0 Select Guest Profile
+- Owner Pilot opens the model selection menu of the transmitter.
+- Transmitter lists the installed profiles.
+- Owner Pilot selects ATMACA-GUEST and hands the transmitter to the Guest Pilot.
+- Transmitter loads the profile, announces "Guest mode" and shows the profile name. (see 1.0.E1)
+- Transmitter checks the switch positions and warns if the arm switch is not in the safe position. (see 1.0.E2)
+- ATMACA receives the guest channel values; the OSD shows "GUEST". While the drone is disarmed the configuration holds the flight mode at Normal, because INAV does not arm while a navigation mode is selected; Easy engages at arming (UC-02).
+alt 1.1 Select Owner Profile
+- At step 3 the Owner Pilot selects ATMACA-OWNER.
+- Transmitter loads the profile; all switches become active. Continue with step 5.
+exc 1.0.E1 No link with the drone after loading the profile
+- Transmitter reports that no telemetry is received.
+- Owner Pilot checks that the drone is powered and that both profiles use the same receiver binding.
+- If the link is established, continue with step 5; otherwise the use case ends and the drone is not flown.
+exc 1.0.E2 Switch not in safe position
+- Transmitter shows a switch warning and does not transmit until the arm switch is in the DISARM position.
+- Pilot moves the switch; continue with step 6.
+
+== UC-02 Arm and Disarm Drone
+table: 8
+primary: Pilot
+secondary: GNSS
+priority: High
+description: The pilot arms the motors after ATMACA has verified that it is safe to fly with navigation available. On arming, the home point is stored, blackbox logging starts and the flight mode selected with SB becomes active. Disarming stops the motors and closes the log.
+trigger: The pilot connects the battery and moves the arm switch (SA) to ARM.
+pre: PRE-1. The drone stands level at the take-off point; propellers are checked; people are at a safe distance.
+pre: PRE-2. A pilot profile is selected (UC-01) and the throttle stick is at minimum.
+post: POST-1. Motors spin at idle, the home point equals the current GNSS position, and blackbox logging is active.
+post: POST-2. After disarming, the motors are stopped, the log is closed and the OSD shows the flight summary.
+flow 2.0 Arm, fly and disarm
+- Pilot connects the battery.
+- ATMACA initialises the sensors, calibrates the gyroscope and starts acquiring satellites; the OSD shows the satellite count and "WAITING FOR GPS". (see 2.0.E1)
+- ATMACA obtains a 3D fix with at least the minimum number of satellites and shows "READY".
+- Pilot moves the arm switch to ARM.
+- ATMACA checks the arming conditions: throttle low, attitude within limits, valid GNSS fix, no navigation mode active. (see 2.0.E2)
+- ATMACA stores the home point, starts logging, spins the motors at idle, engages the mode selected with SB (Easy for a guest) and shows "ARMED".
+- After the flight (UC-03) and landing, Pilot moves the arm switch to DISARM.
+- ATMACA stops the motors, closes the log and shows flight time, maximum distance, maximum altitude and mAh used.
+alt 2.1 Automatic disarm after automatic landing
+- During UC-08, the landing phase of UC-09 or a landing in place (UC-11, UC-12), ATMACA detects touchdown.
+- ATMACA disarms automatically; continue with step 8.
+exc 2.0.E1 No GNSS fix
+- OSD keeps showing "NO GPS FIX" and arming is blocked.
+- Pilot moves the drone away from obstructions and waits; if a fix is obtained, continue with step 3. If the Pilot gives up, the battery is disconnected and the use case ends.
+exc 2.0.E2 Arming conditions not met
+- ATMACA refuses to arm and shows the reason (for example "THROTTLE", "NOT LEVEL", "NAV UNSAFE").
+- Pilot corrects the condition and returns to step 4.
+
+== UC-03 Fly Drone (abstract)
+table: 9
+primary: Pilot
+secondary: GNSS
+priority: High
+description: General use case for controlling the drone in the air. It is specialised by UC-04, UC-05 and UC-06 according to the selected flight mode and includes UC-07 Monitor Flight Status. It defines the extension points <i>radio link lost</i> (UC-10) and <i>battery reserve reached</i> (UC-11).
+trigger: The pilot raises the throttle after arming.
+pre: PRE-1. The drone is armed (UC-02).
+post: POST-1. The drone has landed and is disarmed, or control has been taken over by an automatic procedure.
+flow 3.0 Fly
+- Pilot selects a flight mode with SB (in the Guest profile the mode is always Easy).
+- ATMACA activates the corresponding controller and shows the mode on the OSD.
+- Pilot raises the throttle; ATMACA takes off.
+- Pilot controls the drone with the sticks; ATMACA interprets the inputs according to the active mode (UC-04, UC-05, UC-06) and continuously displays the flight status (UC-07).
+- ATMACA evaluates the safety conditions in every control cycle. Extension points: radio link lost → UC-10; battery reserve reached → UC-11; geofence exceeded (Easy mode with fence on) → UC-12.
+- Pilot brings the drone back and lands manually or with UC-08.
+- Pilot disarms the drone (UC-02).
+alt 3.1 Mode change in flight (Owner)
+- Owner Pilot moves SB to another position.
+- ATMACA switches controller without a jump in attitude; when switching to Easy, it levels, brakes and holds position. Continue with step 4.
+exc 3.0.E1 GNSS fix lost in flight
+- ATMACA shows "GPS LOST", disables position-based functions and keeps the drone level with altitude hold.
+- Pilot lands the drone manually within visual line of sight; the use case ends after disarming.
+exc 3.0.E2 Critical battery voltage
+- ATMACA and the transmitter raise a critical-voltage alarm; after 5 s ATMACA lands in place (UC-11, 11.0.E1).
+
+== UC-04 Fly in Easy Mode
+table: 10
+primary: Pilot
+secondary: GNSS
+priority: High
+description: Specialisation of UC-03 for beginners. With the sticks centred, ATMACA holds position and altitude. Stick deflection commands a horizontal speed (up to 5 m/s by default) and a vertical speed (up to 1 m/s in guest sets and 2 m/s in owner sets by default). Releasing the sticks makes the drone brake and hold its new position, similar to a consumer drone. The centre of the throttle stick always means "hold altitude", also after a fence return or a mode change. When the geofence is on, UC-12 extends this use case.
+trigger: SB is in the EASY position (always in the Guest profile) while the drone is armed.
+pre: PRE-1. Valid GNSS fix and recorded home point; the throttle centre of the transmitter is calibrated to 1500 µs.
+post: POST-1. When the sticks are released, the drone hovers at its last position and altitude.
+flow 4.0 Fly in Easy Mode
+- Pilot selects EASY (automatic in the Guest profile).
+- ATMACA engages position hold and altitude hold and shows "EASY".
+- Pilot pushes the throttle above centre; ATMACA climbs at a speed proportional to the deflection, up to the limit.
+- Pilot centres the throttle; ATMACA holds altitude.
+- Pilot moves the pitch/roll stick; ATMACA flies in that direction at a speed proportional to the deflection, up to the Easy-mode limit.
+- Pilot releases the sticks; ATMACA brakes to a stop and holds the new position. (see 4.0.E1)
+- Pilot yaws; ATMACA rotates at a limited rate while holding position.
+- Pilot lowers the throttle below centre near the ground, or presses the landing button (UC-08), to land.
+alt 4.1 Geofence active
+- If the geofence is on and the drone leaves the allowed volume during step 5, UC-12 is executed. After UC-12 returns control, continue with step 6.
+exc 4.0.E1 Excessive drift (wind gusts or degraded GNSS)
+- Pilot notices that the home distance on the OSD changes while the sticks are centred.
+- Pilot lands with UC-08, or the Owner Pilot takes over. The flight is later reviewed in the ground station (UC-20).
+exc 4.0.E2 GNSS fix lost
+- Continue as in 3.0.E1.
+
+== UC-05 Fly in Normal Mode
+table: 11
+primary: Owner Pilot
+secondary: –
+priority: Medium
+description: Specialisation of UC-03. Self-levelling (angle) flight with altitude hold: stick deflection sets the tilt angle (up to 35° by default); centring the sticks levels the drone, which then coasts and slows down by drag. The altitude is held while the throttle is centred. This mode is used for training and faster cruising.
+trigger: Owner Pilot moves SB to NORMAL while armed.
+pre: PRE-1. The Owner profile is active.
+post: POST-1. The drone flies level with the stick inputs and holds altitude with the throttle centred.
+flow 5.0 Fly in Normal Mode
+- Owner Pilot moves SB to NORMAL.
+- ATMACA engages angle mode with altitude hold and shows "NORMAL".
+- Owner Pilot tilts the pitch/roll stick; ATMACA tilts proportionally up to the maximum angle.
+- Owner Pilot centres the sticks; ATMACA levels the drone, which coasts to a stop.
+- Owner Pilot moves the throttle from centre; ATMACA climbs or descends; with the throttle centred it holds altitude.
+alt 5.1 Switch to Easy to stop
+- Owner Pilot moves SB to EASY; ATMACA brakes and holds position (UC-04).
+exc 5.0.E1 Altitude oscillation (barometer disturbed by wind or prop wash)
+- Owner Pilot corrects with the throttle or switches to Easy mode; the event is reviewed later in the ground station.
+
+== UC-06 Fly in Sport Mode
+table: 12
+primary: Owner Pilot
+secondary: –
+priority: Medium
+description: Specialisation of UC-03. Unrestricted acro (rate) mode for the experienced owner: the sticks command rotation rates, there is no self-levelling and no altitude or position hold, and full rates are available. The failsafe and battery RTH remain active.
+trigger: Owner Pilot moves SB to SPORT while armed.
+pre: PRE-1. The Owner profile is active; the flying area is clear.
+post: POST-1. The drone responds directly to the rate commands of the Owner Pilot.
+flow 6.0 Fly in Sport Mode
+- Owner Pilot moves SB to SPORT.
+- Transmitter announces "Sport mode"; ATMACA engages acro mode and shows "SPORT".
+- Owner Pilot flies with full rates; the throttle acts directly on the motors.
+- To end, Owner Pilot moves SB to EASY; ATMACA levels, brakes and holds position.
+alt –
+exc 6.0.E1 Guest profile active
+- SB has no effect; the mode remains EASY and the transmitter announces "Sport locked".
+exc 6.0.E2 Owner Pilot loses orientation
+- Owner Pilot moves SB to EASY (panic recovery); ATMACA self-levels, brakes and holds position; continue in UC-04.
+
+== UC-07 Monitor Flight Status
+table: 13
+primary: Pilot
+secondary: –
+priority: High
+description: Included in UC-03. While flying, the pilot sees on the OSD: flight mode, profile, battery voltage and mAh used, distance and direction to home, altitude, speed, satellite count, link quality, flight timer, GPS coordinates and plain-text warnings. The transmitter repeats critical warnings by voice. The goggles record the video with the OSD. The OSD layout and the voice alerts are part of the configuration package (NFR-S1); the generated script provides the logic conditions they use, for example the low-battery warning.
+trigger: The drone is powered and the goggles are linked to the air unit.
+pre: PRE-1. OSD layout loaded; goggles firmware supports INAV OSD.
+post: POST-1. Flight video with OSD is recorded on the goggles' microSD card.
+flow 7.0 Monitor flight
+- Pilot powers the goggles; the goggles link to the O4 Pro air unit and show live video.
+- ATMACA sends the OSD elements over MSP DisplayPort; the goggles overlay them on the video.
+- ATMACA updates the values continuously during flight.
+- When a safety condition occurs, ATMACA shows a plain-text warning (for example "RTH LOW BATT", "FENCE", "FAILSAFE") and the transmitter plays a voice alert.
+- Goggles record the video with the OSD.
+alt 7.1 Line-of-sight flight without goggles
+- Pilot flies by direct sight; the transmitter screen shows battery, distance, altitude and mode from telemetry and announces warnings by voice.
+exc 7.0.E1 Video link lost while the RC link is active
+- Goggles show "no signal"; the flight controller cannot detect a video loss.
+- Pilot activates RTH (UC-09) or lands with UC-08; the safety observer guides the pilot.
+exc 7.0.E2 OSD elements missing (air-unit or firmware incompatibility)
+- Pilot relies on transmitter telemetry and voice alerts and lands; the OSD issue is fixed before the next flight.
+
+== UC-08 Land with One Button
+table: 14
+primary: Pilot
+secondary: GNSS
+priority: High
+description: Pressing the landing button (SE) makes ATMACA descend vertically while holding its horizontal position, and disarm automatically on touchdown. INAV 9.1 has no landing mode that a switch can select; the configuration therefore forces Easy mode and holds the throttle low, so the drone descends at the Easy-mode vertical speed limit all the way down: 1 m/s in guest sets and 2 m/s by default in owner sets. Pressing the button again cancels the landing. The button also ends a fence return or a battery return (UC-11, UC-12); the return resumes if the landing is cancelled.
+trigger: Pilot presses SE while airborne.
+pre: PRE-1. The drone is armed and airborne.
+post: POST-1. The drone has landed below its position at the time of the request (± drift) and is disarmed, or control has been returned after a cancel.
+flow 8.0 Land with one button
+- Pilot presses SE.
+- ATMACA engages position hold, shows "LANDING" and the transmitter announces "Landing".
+- ATMACA descends at the Easy-mode vertical speed limit.
+- Pilot may correct the horizontal position with the pitch/roll stick during the descent.
+- ATMACA detects touchdown and disarms; the OSD shows the flight summary (UC-02, step 8).
+alt 8.1 Cancel landing
+- Pilot presses SE again during the descent.
+- ATMACA stops descending, holds the current altitude and returns to the mode selected by SB.
+exc 8.0.E1 Landing spot unsuitable
+- Pilot moves the drone horizontally (step 4) or cancels (8.1) and selects another spot.
+exc 8.0.E2 No GNSS fix
+- ATMACA descends with altitude hold but without position hold and shows "LAND NO GPS". The throttle is held low only while altitude hold is active, so the motors are never stopped in the air.
+- Pilot corrects drift manually; continue with step 5.
+
+== UC-09 Return to Home on Command
+table: 15
+primary: Pilot
+secondary: GNSS
+priority: High
+description: When the pilot moves the RTH switch, ATMACA climbs to at least the return altitude, retraces its recent path (trackback, up to 300 m by default) to avoid obstacles it has already passed, flies straight home, lands slowly at the home point and disarms. A return never descends on the way home: a drone that is already higher keeps its altitude. In guest sets the return altitude is the fence-return altitude (12 m by default), in owner sets the RTH altitude (30 m by default). Steps 3–7 are reused by UC-10, UC-11 and UC-12.
+trigger: Pilot moves SD to RTH.
+pre: PRE-1. The drone is airborne with a valid GNSS fix; the home point was recorded at arming.
+post: POST-1. The drone has landed within the landing accuracy of the home point and is disarmed, or control has been returned after a cancel.
+flow 9.0 Return to home
+- Pilot moves SD to RTH.
+- ATMACA engages RTH and shows "RTH" with the reason "PILOT"; the transmitter announces "Return home". (see 9.2)
+- ATMACA climbs to the return altitude, if it is lower, before moving horizontally.
+- ATMACA follows the recorded trackback path backwards up to the trackback distance.
+- ATMACA flies straight towards the home point.
+- Above the home point, ATMACA descends: at most 2 m/s above the slowdown altitude (10 m) and at most 1 m/s below it.
+- ATMACA detects touchdown and disarms; the OSD shows the flight summary.
+alt 9.1 Cancel RTH
+- Pilot moves SD back to NORMAL; ATMACA returns control in the mode selected by SB (Easy in the Guest profile).
+alt 9.2 Already close to home
+- If the drone is closer to home than the minimum RTH distance (5 m by default), ATMACA lands in place; continue with step 6.
+exc 9.0.E1 GNSS fix lost during RTH
+- ATMACA performs a controlled emergency landing after a short timeout and shows "EMERG LANDING".
+- Pilot may cancel RTH (9.1) and land manually in visual line of sight.
+exc 9.0.E2 Obstacle on the return path
+- ATMACA has no obstacle detection; the observer or Pilot notices the obstacle.
+- Pilot cancels RTH (9.1), climbs or flies around the obstacle and re-engages RTH.
+
+== UC-10 Return to Home on Signal Loss
+table: 16
+primary: Pilot (affected; triggered by the system)
+secondary: GNSS
+priority: High
+description: Extends UC-03 at the extension point <i>radio link lost</i>. When valid RC frames are missing for longer than the failsafe guard time, ATMACA enters failsafe and executes the RTH procedure with trackback. Close to home it lands in place instead. While the failsafe is active it flies alone: the descents in place of UC-08, UC-11 and UC-12 are suspended, and a low throttle never disarms the drone. When the link returns, the pilot regains control by moving the sticks.
+trigger: No valid RC frames for longer than the failsafe guard time (≈ 0.5 s).
+pre: PRE-1. The drone is airborne; the failsafe procedure is set to RTH; trackback is enabled.
+post: POST-1. The drone has landed at home and is disarmed, or control has been returned to the pilot after the link was restored.
+flow 10.0 Failsafe RTH
+- The radio link is interrupted (range, interference, obstacle or transmitter switched off).
+- The receiver stops delivering valid frames; ATMACA detects the loss after the guard time.
+- ATMACA levels the drone and, if it is farther than the failsafe minimum distance from home, starts RTH; the OSD shows "FAILSAFE RTH".
+- ATMACA executes UC-09 steps 3–7.
+alt 10.1 Link restored during RTH
+- The receiver regains the link and the Pilot moves a stick (roll, pitch or yaw) beyond the stick threshold.
+- ATMACA leaves failsafe and returns control in the mode given by the switches; if SD is in RTH, RTH continues. A latched fence descent or critical-voltage landing continues.
+alt 10.2 Within the failsafe minimum distance
+- ATMACA performs a controlled landing in place instead of RTH (step 6 of UC-09).
+exc 10.0.E1 No GNSS fix during failsafe
+- ATMACA performs a controlled emergency landing; the motors are never simply cut (no DROP procedure).
+exc 10.0.E2 Only the video link is lost
+- This is not a failsafe condition; it is handled by 7.0.E1.
+
+== UC-11 Return to Home on Low Battery
+table: 17
+primary: Pilot (affected; triggered by the system)
+secondary: GNSS
+priority: High
+description: Extends UC-03 at the extension point <i>battery reserve reached</i>. ATMACA continuously compares the consumed charge (mAh drawn) with a distance-dependent threshold T(d) = C·(1 − r) − L − k·d, computed in whole mAh. Here C is the nominal capacity, r the landing reserve, L the landing allowance, k the return cost in mAh per metre, and d the distance to home. When the consumption exceeds T(d), ATMACA warns the pilot and then starts RTH automatically, so a far-away drone turns back earlier. k is estimated from earlier flights in the ground station (UC-23).
+trigger: mAh drawn ≥ T(home distance) for at least 2 s.
+pre: PRE-1. The drone is airborne; the current sensor is calibrated.
+pre: PRE-2. A fully charged battery was connected (checked by voltage at arming).
+post: POST-1. The drone has landed at home with at least the landing reserve (20 % by default) remaining.
+flow 11.0 Battery RTH
+- ATMACA recalculates T(d) from the current home distance in every cycle.
+- The consumed charge exceeds T(d); ATMACA shows a flashing "RTH LOW BATT" and the transmitter announces "Battery return".
+- After a warning period (5 s by default), ATMACA latches the battery-return state and engages RTH.
+- ATMACA executes UC-09 steps 3–7.
+alt 11.1 Owner cancels the automatic return
+- Owner Pilot moves SC to CANCEL (UC-13); ATMACA returns control but keeps "LOW BATT" on the OSD until landing.
+alt 11.2 Already returning or landing
+- If RTH or a landing is already active, ATMACA only shows the warning.
+exc 11.0.E1 Critical voltage before the mAh threshold (cold battery, ageing pack)
+- Cell voltage stays below the critical level (3.3 V by default) for 5 s; a reading of 0 V (cell count unknown) is not taken as critical.
+- ATMACA judges that the remaining energy may not be enough to return and lands in place as in UC-08, showing "LAND LOW VOLT". The landing stays latched until disarming and outranks the RTH switch and the cancel position, but not the failsafe.
+
+== UC-12 Enforce Guest Geofence
+table: 18
+primary: Guest Pilot (affected; triggered by the system)
+secondary: GNSS
+priority: High
+description: Extends UC-04 at the extension point <i>geofence exceeded</i> while the fence is on (always with a guest parameter set). If the drone goes farther than the fence radius R from home, ATMACA takes over and flies it back at no less than the fence-return altitude. If it goes higher than the fence altitude H, ATMACA brings it down vertically. Each breach has its own latch: the return ends inside R − m, the descent below H − m. Then ATMACA holds position and returns control to the guest in Easy mode, so the flight continues instead of ending. After a combined breach the drone first flies back at its altitude and then descends below H − m before the guest gets control.
+trigger: Home distance &gt; R (default 50 m) or altitude &gt; H (default 30 m) for at least 1 s while the fence is on.
+pre: PRE-1. The fence is on (SC = FENCE ON or a guest parameter set); valid GNSS fix and home point.
+pre: PRE-2. The loaded parameter set defines R, H, m and a fence-return altitude below H − m.
+post: POST-1. The drone hovers inside the release boundary in Easy mode and the Guest Pilot is in control.
+flow 12.0 Horizontal breach
+- Guest Pilot flies outwards in Easy mode.
+- The home distance exceeds R for 1 s.
+- ATMACA latches the breach state, shows "FENCE" and the transmitter announces "Fence".
+- ATMACA flies the drone towards home at no less than the fence-return altitude and ignores the stick inputs.
+- When the home distance is below R − m (default margin m = 15 m), ATMACA releases the latch and engages position hold.
+- OSD shows "EASY"; the Guest Pilot is in control again.
+alt 12.1 Altitude breach
+- The altitude exceeds H for 1 s.
+- ATMACA latches the descent, ignores the sticks and descends vertically while holding position until the altitude is below H − m; continue with step 5.
+alt 12.2 Guest presses the landing button
+- ATMACA ends the fence return and lands in place (UC-08); if the landing is cancelled, the return resumes.
+exc 12.0.E1 False breach caused by a GNSS glitch
+- The 1 s confirmation filters short jumps; if a return is still triggered wrongly during an owner flight, the Owner Pilot cancels it with UC-13.
+exc 12.0.E2 GNSS fix lost
+- The fence cannot be enforced; ATMACA shows "GPS LOST". The Guest Pilot lands with UC-08, or the Owner Pilot takes over.
+
+== UC-13 Override Automatic Intervention
+table: 19
+primary: Owner Pilot
+secondary: –
+priority: High
+description: Lets the owner cancel an automatic intervention (battery RTH or fence return) caused by a false trigger. Moving SC to CANCEL makes ATMACA release the channels it holds and return control in the selected mode. Automatic triggers stay disabled while SC is in CANCEL. Failsafe RTH and the critical-voltage landing are not affected. Not available in the Guest profile, and ignored by a guest parameter set.
+trigger: Owner Pilot moves SC to CANCEL.
+pre: PRE-1. The Owner profile and an owner parameter set are active; an automatic intervention is in progress or is about to start.
+post: POST-1. The Owner Pilot is in control; the OSD shows "AUTO OFF" until SC leaves CANCEL.
+flow 13.0 Cancel automatic return
+- ATMACA performs an automatic return (UC-11 or UC-12).
+- Owner Pilot judges the trigger to be false and moves SC to CANCEL.
+- ATMACA clears the latched states, stops overriding the RTH channel and returns control in the mode selected by SB.
+- OSD shows "AUTO OFF"; the transmitter announces "Auto off".
+- Owner Pilot continues the flight and lands.
+- Owner Pilot moves SC out of CANCEL; ATMACA re-enables the automatic checks and evaluates them immediately.
+alt –
+exc 13.0.E1 Guest profile or guest parameter set active
+- SC is fixed to FENCE ON, and a guest set ignores SC; the cancel position has no effect.
+exc 13.0.E2 SD is in RTH
+- RTH continues because it was commanded by the pilot; OSD shows "RTH PILOT".
+
+== UC-14 Locate Lost Drone
+table: 20
+primary: Pilot
+secondary: GNSS
+priority: Medium
+description: After a crash or a forced landing out of sight, the pilot finds the drone with the last GPS coordinates stored as telemetry on the transmitter or shown on the OSD recording, and walks there with a phone map application.
+trigger: The drone is no longer visible after a crash or landing.
+pre: PRE-1. GPS coordinates were displayed on the OSD and sent as telemetry before the loss.
+post: POST-1. The drone is recovered, or its last known position is documented.
+flow 14.0 Locate with telemetry
+- Pilot moves the arm switch to DISARM and notes the time.
+- Pilot opens the telemetry screen; the transmitter shows the last received GPS coordinates. (see 14.0.E1)
+- Pilot enters the coordinates into a phone map application and walks to the position with the observer.
+- If the drone is still powered, Pilot uses the goggles' live view to narrow the search.
+- Pilot recovers the drone, disconnects the battery and inspects it.
+- An Analyst later uploads the log to investigate the cause (UC-18).
+alt 14.1 Coordinates from the goggles recording
+- If telemetry was lost earlier, Pilot replays the last seconds of the DVR recording and reads the coordinates from the OSD; continue with step 3.
+exc 14.0.E1 No coordinates available (no fix or no recording)
+- Pilot searches along the last known direction and distance to home; the search is documented. A lost-model buzzer is a possible future add-on.
+
+== UC-15 Log In
+table: 21
+primary: Analyst (also Administrator)
+secondary: E-mail Server (15.2)
+priority: High
+description: A registered user authenticates to the ground station and is given the functions of their role. Includes logging out and resetting a forgotten password.
+trigger: The user opens the ground-station address in a web browser.
+pre: PRE-1. The user has an active account.
+post: POST-1. The user is authenticated and sees the dashboard of their role.
+flow 15.0 Log in
+- User opens the ground-station address.
+- GS shows the login page.
+- User enters user name or e-mail and password.
+- GS validates the credentials and shows the dashboard according to the role. (see 15.0.E1, 15.0.E2)
+alt 15.1 Log out
+- User selects "Log out"; GS ends the session and shows the login page.
+alt 15.2 Forgot password
+- User selects "Forgot password?" on the login page.
+- If an Administrator has set up an e-mail server, GS asks for the e-mail address; otherwise GS tells the user to ask an Administrator, who sets a temporary password (UC-16, 16.2).
+- User enters the address; GS sends a time-limited, single-use link to it if it belongs to an active account and gives the same answer for every address, so that it does not reveal which addresses have accounts. (see 15.2.E1)
+- User opens the link and enters a new password; GS checks the password policy, saves it and shows the login page.
+exc 15.0.E1 Invalid credentials
+- GS shows an error without revealing which field is wrong; the user retries. After 5 failed attempts the account is locked for 5 minutes.
+exc 15.0.E2 Temporary password
+- After an Administrator has created the account or reset its password, GS shows only the page for choosing an own password until the user has set one.
+exc 15.2.E1 E-mail cannot be delivered
+- GS tells the user to try again later or to ask an Administrator; the error is recorded in the application log.
+
+== UC-16 Manage User Accounts
+table: 22
+primary: Administrator
+secondary: –
+priority: Medium
+description: The administrator creates, edits, deactivates and deletes ground-station accounts, assigns the roles Administrator or Analyst, resets passwords and sets up the e-mail server used for password reset (Settings). The first Administrator account is created at installation with an initial password from the installation's configuration, which must be changed at the first login.
+trigger: A team member needs access, or a member's access must change.
+pre: PRE-1. The Administrator is logged in.
+post: POST-1. The account exists with the assigned role, or its changes are saved.
+flow 16.0 Create user
+- Administrator opens the Users page; GS lists the users with role and status.
+- Administrator selects "New user"; GS shows the user form.
+- Administrator enters name, e-mail, role and an initial password.
+- GS validates the data (unique e-mail, password policy) and saves the account; the initial password is temporary (15.0.E2). (see 16.0.E1)
+alt 16.1 Edit or deactivate user
+- Administrator selects a user and changes the role or deactivates the account; GS saves the change.
+alt 16.2 Reset password
+- Administrator sets a temporary password; GS forces a change at the next login.
+alt 16.3 Delete user
+- Administrator deletes an account; it disappears from the lists, while flights, logs and scripts keep showing who uploaded or generated them.
+exc 16.0.E1 E-mail already in use
+- GS shows an error; return to step 3.
+exc 16.0.E2 Last active Administrator
+- GS refuses to deactivate, demote or delete the last active Administrator.
+exc 16.0.E3 Own account
+- GS refuses to delete the account of the logged-in Administrator.
+
+== UC-17 Manage Pilot Profiles
+table: 23
+primary: Administrator
+secondary: –
+priority: Medium
+description: The administrator keeps a record of the people who fly ATMACA: name, pilot type (owner or guest), assigned transmitter profile, assigned safety parameter set, confirmation of SHGM pilot registration, and consent to the storage of flight data (KVKK). Each pilot gets a number that is never reused. Flights are later linked to pilots. When a new version of a parameter set is saved, its pilots move to the new version (UC-23).
+trigger: A new person will fly ATMACA, or a pilot's data changes.
+pre: PRE-1. The Administrator is logged in; at least one safety parameter set exists.
+post: POST-1. The pilot profile is saved and can be linked to flights.
+flow 17.0 Add pilot
+- Administrator opens the Pilots page; GS lists the pilots with type, profile and parameter set.
+- Administrator selects "Add pilot"; GS shows the pilot form.
+- Administrator enters name, type, transmitter profile, safety parameter set, SHGM registration status and data-storage consent.
+- GS validates the data (a guest must have the guest profile and a guest-type parameter set) and saves the profile. (see 17.0.E1, 17.0.E2)
+alt 17.1 Edit pilot
+- Administrator changes the data; GS saves it.
+alt 17.2 Delete pilot
+- Administrator deletes a pilot who no longer flies; the pilot disappears from lists and choices, while the flights keep the name.
+alt 17.3 Erase pilot on request (KVKK)
+- Administrator selects "Erase" (also for a deleted pilot); GS deletes the personal data and anonymises the linked flights ("Pilot #n").
+exc 17.0.E1 Consent not given
+- GS saves the profile but marks it "no consent"; its flights are shown as "Pilot #n" instead of the name.
+exc 17.0.E2 Guest with an owner profile or set
+- GS rejects the data and names the field and the rule.
+
+== UC-18 Upload Flight Log
+table: 24
+primary: Analyst
+secondary: Blackbox Decoder (via UC-19)
+priority: High
+description: The analyst uploads a blackbox log downloaded from the flight controller with metadata (pilot, battery, test session, parameter set, notes). The ground station stores the original file unchanged and analyses it (includes UC-19). For tests without the drone it also accepts flights in the normalized CSV format of the analysis; these are marked synthetic.
+trigger: A flight session has ended and its log has been downloaded with the INAV Configurator.
+pre: PRE-1. The Analyst is logged in; the log file is on the Analyst's computer.
+post: POST-1. The original file is stored with its SHA-256 checksum.
+post: POST-2. The log has the status "Analyzed", "Analyzed with warnings" or "Failed"; one flight record exists per arming in the file.
+flow 18.0 Upload log
+- Analyst selects "Upload log" on the Flights page; GS shows the upload form.
+- Analyst selects the file (.TXT, .BBL or .BFL), the pilot, the battery, optionally a test session, the parameter set ("Automatic": the set loaded on the drone at the time of the flight) and enters notes.
+- Analyst confirms the upload.
+- GS validates the type and size (≤ 64 MB), computes the checksum and checks for duplicates. (see 18.0.E1, 18.0.E2)
+- GS stores the file, creates the log record with the status "Uploaded" and shows the progress.
+- GS performs UC-19 Analyze Flight Log.
+- GS shows the detected flights (count, duration, maximum distance) with links to their analysis pages.
+alt 18.1 Several flights in one file
+- GS creates one flight per arming; at step 7 the Analyst assigns a different pilot to each flight if needed.
+exc 18.0.E1 Duplicate file
+- GS reports that the file was already uploaded and offers to open it.
+exc 18.0.E2 Invalid type or size
+- GS shows the accepted formats and the limit; return to step 2.
+exc 18.0.E3 Analysis fails
+- The status becomes "Failed" with the reason; the original file is kept for a retry (see UC-19).
+
+== UC-19 Analyze Flight Log
+table: 25
+primary: Analyst (included in UC-18)
+secondary: Blackbox Decoder
+priority: High
+description: The ground station decodes the log with the external decoder. It splits the data into flights and extracts events: arming, mode changes, RTH start and its reason (pilot, failsafe, battery, fence), fence breach and release, landing and disarm. It computes the performance metrics: position-hold drift (RMS and maximum) in Easy-mode hover segments of at least 20 s with centred sticks, RTH landing error (for landings flown by the RTH), consumption at the battery-RTH trigger compared with T(d), return cost k with the return distance and charge, remaining capacity, flight time, and maximum distance and altitude. The metrics are compared with the acceptance thresholds and marked pass or fail. Fence metrics are computed for guest sets and after a fence return.
+trigger: A log has been stored by UC-18 (or the Analyst selects "Analyse again").
+pre: PRE-1. The log file is stored.
+post: POST-1. Flights, samples (stored at 10 Hz), events and metrics are stored; the status is "Analyzed" or "Analyzed with warnings". A failed analysis never changes or deletes existing flights.
+flow 19.0 Analyse
+- GS passes the stored file to the Blackbox Decoder.
+- Blackbox Decoder returns CSV data (main and GPS) for each flight in the file. (see 19.0.E1)
+- GS parses the data, converts units and prepares downsampled series for display.
+- GS detects the events from flight-mode flags, failsafe state, home distance and consumed mAh.
+- GS identifies hover and RTH segments and computes the metrics.
+- GS compares the metrics with the thresholds of the parameter-set version that was loaded on the drone at the time of the flight (by default the set of the last configuration script generated for the drone before the flight), and marks pass or fail.
+- GS stores the results and sets the status.
+alt 19.1 Log without GNSS data (bench test)
+- GS computes only the non-position metrics and marks the position metrics as "N/A".
+alt 19.2 Partially corrupted log or unknown firmware
+- The decoder skips corrupted frames; GS analyses the remaining data, sets the status to "Analyzed with warnings" and shows the percentage of lost frames or the firmware warning.
+exc 19.0.E1 Decoder error or timeout (unreadable file)
+- GS sets the status to "Failed" with the decoder message and notifies the Analyst; the file is kept for a later retry.
+exc 19.0.E2 No parameter set known for the flight
+- GS evaluates what it can without the set (for example hover drift), marks the flight "with warnings" and names the missing set.
+
+== UC-20 View Flight Analysis
+table: 26
+primary: Analyst
+secondary: Map Tile Service
+priority: High
+description: Shows an analysed flight: a map with the flight path coloured by mode, the home and touchdown points, the fence circle and event markers; time-series charts (altitude, speed, distance to home, voltage, current, mAh); the metrics panel with pass or fail and the parameter-set version used; and the event timeline. A shared time cursor links the map and the charts. Synthetic flights are tagged.
+trigger: The Analyst wants to inspect a flight.
+pre: PRE-1. The Analyst is logged in; the flight is analysed.
+post: POST-1. The flight analysis is displayed; notes and tags added by the Analyst are saved.
+flow 20.0 View flight
+- Analyst opens the Flights page; GS lists the flights with date, pilot, duration, test session and overall result.
+- Analyst filters the list and selects a flight.
+- GS requests map tiles through its tile cache and draws the path, home, touchdown point, fence and events. (see 20.0.E1)
+- GS shows the charts, the metrics panel and the event timeline.
+- Analyst selects an event; GS moves the time cursor and highlights the position on the map.
+- Analyst adds a note or tag; GS saves it.
+alt 20.1 Open from a test session or the dashboard
+- Continue with step 3.
+alt 20.2 Inspect a time range
+- Analyst selects a range on a chart; GS zooms in and shows the statistics of the segment.
+exc 20.0.E1 Map tiles unavailable
+- GS draws the path without the map background and shows a notice.
+exc 20.0.E2 Analysis still running
+- GS shows the progress and refreshes when finished.
+
+== UC-21 Compare Flights
+table: 27
+primary: Analyst
+secondary: –
+priority: Low
+description: Compares two to four flights: metrics side by side with differences, and overlaid charts. A typical use is position-hold drift before and after PID tuning.
+trigger: Analyst selects several flights and chooses "Compare".
+pre: PRE-1. The selected flights are analysed.
+post: POST-1. The comparison is displayed and can be saved as a note in a test session.
+flow 21.0 Compare
+- Analyst ticks 2–4 flights in the list and selects "Compare".
+- GS shows the metrics side by side with absolute and percentage differences and pass or fail.
+- Analyst selects a channel (for example altitude) and an alignment (time since arming or since an event).
+- GS overlays the selected series.
+- Analyst saves the comparison as a note in a test session (optional).
+alt –
+exc 21.0.E1 Fewer than 2 or more than 4 flights selected
+- GS shows a message; return to step 1.
+exc 21.0.E2 Metric missing in a flight
+- GS shows "N/A" for that cell.
+
+== UC-22 Manage Test Sessions
+table: 28
+primary: Analyst
+secondary: –
+priority: Medium
+description: Plans and records field test sessions: date and time, field, objectives, weather (wind, gusts, temperature), safety observer and recorder, checklist result and notes. An objective names a success criterion or is a free task (for example "Cross-check the remaining charge with the charger"); it is marked passed or failed, optionally with a flight of the session as evidence. Flights are linked to the session; the pilots of a session are those of its flights.
+trigger: A field test is planned or has taken place.
+pre: PRE-1. The Analyst is logged in.
+post: POST-1. The session is stored with its objectives, linked flights and results.
+flow 22.0 Plan and record a session
+- Analyst opens the Test Sessions page; GS lists the sessions with status (Planned, Completed, Cancelled), objectives and number of flights.
+- Analyst selects "New session"; GS shows the form.
+- Analyst enters the date, field, observer, recorder and objectives; GS saves the session with the status "Planned".
+- After the field day, Analyst enters the weather, the checklist result (items passed / checked) and notes, and links the uploaded flights.
+- Analyst marks each objective as passed or failed, with an evidence flight where one exists.
+- Analyst selects "Complete session"; GS sets the status to "Completed" and shows the summary. (see 22.0.E1, 22.0.E2)
+alt 22.1 Session cancelled
+- Analyst selects "Cancel" with a reason (for example weather); GS sets the status to "Cancelled". A cancelled session accepts no flights and no results.
+alt 22.2 Correction after completion
+- The list of objectives is fixed; a result can still be changed between passed and failed, and details and notes stay editable.
+exc 22.0.E1 Objective still open
+- GS refuses to complete the session and names the open objectives; return to step 5.
+exc 22.0.E2 Wind above the test limit
+- GS flags the session when the mean wind exceeds 15 km/h; its flights do not count for the success criteria.
+
+== UC-23 Manage Safety Parameter Sets
+table: 29
+primary: Administrator
+secondary: –
+priority: High
+description: Creates and edits named, versioned sets of safety parameters (for example "Guest – Park", "Owner – Field"). Parameters: fence radius R, fence altitude H, release margin m, confirmation time, Easy-mode speed and climb limits, RTH and fence-return altitudes, slowdown altitude and landing speeds, trackback distance, battery capacity C, landing reserve r, landing allowance L, return cost k, warning time, critical cell voltage, failsafe minimum distance and global maximum altitude. A guest set uses the fence-return altitude for every return and an owner set the RTH altitude; the editor marks the field that the set type does not use. The ground station validates each value and the cross-parameter rules.
+trigger: The administrator prepares the drone for a new situation or wants to tune a parameter.
+pre: PRE-1. The Administrator is logged in.
+post: POST-1. A new version of the parameter set is stored; earlier versions remain read-only. Pilots assigned to the set move to the new version.
+flow 23.0 Create parameter set
+- Administrator opens the Safety Parameter Sets page; GS lists the sets with type (Owner or Guest), latest version, assigned pilots and whether the latest version is loaded on the drone.
+- Administrator selects "New set" or copies an existing set; GS shows the form with default values and allowed ranges.
+- Administrator enters the values and saves.
+- GS validates the ranges and rules: m &lt; R; H ≤ global maximum altitude ≤ 120 m; r ≥ 15 %; L &lt; C·(1 − r); RTH altitude ≤ global maximum altitude; landing speed low ≤ high; for a guest set, fence-return altitude &lt; H − m and Easy climb rate ≤ landing speed low. (see 23.0.E1)
+- GS stores the set as a new version; a set exists only once it is valid (there are no drafts).
+alt 23.1 Estimate the return cost k from logs
+- At step 3, Administrator selects "Suggest k".
+- GS computes the median mAh per metre over the RTH segments of analysed flights with batteries of the same nominal capacity, and lists the flights used with RTH distance, charge and k. (see 23.0.E2)
+- Administrator accepts or edits the value; continue with step 3.
+alt 23.2 Edit an existing set
+- GS creates a new version instead of overwriting the old one.
+exc 23.0.E1 Validation fails
+- GS highlights the fields with the allowed range or the violated rule (NFR-U6); return to step 3.
+exc 23.0.E2 Fewer than 3 suitable flights
+- GS keeps the default k and explains why.
+
+== UC-24 Generate INAV Configuration Script
+table: 30
+primary: Administrator
+secondary: – (the script is loaded into the air vehicle manually)
+priority: High
+description: Converts a validated parameter-set version into an INAV CLI script (settings and logic conditions) for the selected INAV version, with the template of that version. The header names the set, its version, the author and time of the set version, the target INAV version, the logic-condition range, the channel map and the SHA-256 of the script; every logic condition has a readable explanation, and the script ends with save. The same set version and firmware version always give the same script. The last script generated for a drone defines the set that the ground station considers loaded on it.
+trigger: Administrator selects "Generate script" on a parameter set.
+pre: PRE-1. The parameter set is valid (UC-23).
+post: POST-1. The script is displayed and recorded with its hash, the drone, the generating user and the time.
+flow 24.0 Generate script
+- Administrator opens a parameter set and selects "Generate script".
+- GS asks for the drone, the target INAV version and the first free logic-condition slot; Administrator confirms.
+- GS validates the set again, applies the template of the selected version and produces the script. (see 24.0.E1, 24.0.E2)
+- GS records the script (an identical script for the same drone is recorded only once) and shows it with the explanation of each logic condition.
+- Administrator copies or downloads the script (.txt).
+- Administrator pastes the script into the INAV CLI, saves it on the flight controller and performs a bench test with propellers removed (outside the GS).
+alt 24.1 Compare with the previous script
+- Administrator selects "Show differences"; GS shows the lines that changed since the last script for the drone.
+exc 24.0.E1 Unsupported firmware version
+- GS lists the supported versions (INAV 9.1 in version 2.0); return to step 2.
+exc 24.0.E2 Not enough free logic-condition slots
+- GS reports the number of slots required and the allowed first slots; return to step 2.
+
+== UC-25 Export Flight Report
+table: 31
+primary: Analyst
+secondary: Map Tile Service
+priority: Low
+description: Exports the summary of a flight or test session (metrics with pass or fail, chart snapshots, map image, events) as a PDF file, and the raw metrics as CSV, for use in the final report.
+trigger: Analyst selects "Export" on a flight or test session.
+pre: PRE-1. The flight or session is analysed.
+post: POST-1. The file is downloaded to the Analyst's computer.
+flow 25.0 Export
+- Analyst opens a flight or test session and selects "Export"; GS asks for the format (PDF or CSV).
+- Analyst selects the format.
+- GS generates the file and starts the download. (see 25.0.E1)
+alt –
+exc 25.0.E1 Map image unavailable
+- GS generates the report without the map and adds a note.

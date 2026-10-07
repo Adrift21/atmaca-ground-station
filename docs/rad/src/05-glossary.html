@@ -1,0 +1,38 @@
+<h1 id="ch5">5. Glossary</h1>
+<dl class="defs">
+<div><dt>Acro mode</dt><dd>Flight mode in which the sticks command rotation rates and the drone does not level itself; used in ATMACA's Sport mode.</dd></div>
+<div><dt>Altitude hold</dt><dd>Function that keeps the altitude constant while the throttle stick is centred, using the barometer and GNSS.</dd></div>
+<div><dt>Angle mode</dt><dd>Self-levelling flight mode in which the stick deflection sets the tilt angle; used in Normal mode.</dd></div>
+<div><dt>Arming</dt><dd>Enabling the motors; the drone can only be armed when the pre-arm checks pass.</dd></div>
+<div><dt>Blackbox log</dt><dd>High-rate record of flight data stored by the flight controller on its flash memory.</dd></div>
+<div><dt>Control authority</dt><dd>Which function currently decides the drone's motion: the pilot, an automatic return, landing or failsafe.</dd></div>
+<div><dt>Easy mode</dt><dd>ATMACA flight mode with GPS position hold, altitude hold and speed limits, intended for guests.</dd></div>
+<div><dt>Failsafe</dt><dd>Automatic procedure executed when valid radio-control frames are lost.</dd></div>
+<div><dt>Fence return</dt><dd>Automatic return towards home after a horizontal geofence breach, until the release boundary is reached.</dd></div>
+<div><dt>Flight</dt><dd>One period from arming to disarming; one log file may contain several flights.</dd></div>
+<div><dt>Geofence</dt><dd>Virtual boundary defined by a radius R around the home point and an altitude ceiling H.</dd></div>
+<div><dt>Home point</dt><dd>Position recorded at arming; the destination of every return to home.</dd></div>
+<div><dt>Landing allowance (L)</dt><dd>Charge reserved for the climb and the landing phase of a return, in mAh.</dd></div>
+<div><dt>Landing detector</dt><dd>INAV function that recognises touchdown and disarms the motors.</dd></div>
+<div><dt>Landing in place</dt><dd>Vertical descent at the Easy-mode vertical speed limit, used by the landing button, the critical-voltage landing and the altitude-breach descent.</dd></div>
+<div><dt>Landing reserve (r)</dt><dd>Share of the nominal capacity that must remain in the battery at touchdown.</dd></div>
+<div><dt>Loaded parameter set</dt><dd>The set version of the last configuration script generated for a drone; flights are evaluated with the set loaded at the time of the flight.</dd></div>
+<div><dt>Logic condition</dt><dd>Rule of the INAV Programming Framework that evaluates flight data and can trigger actions such as overriding an RC channel.</dd></div>
+<div><dt>Normal mode</dt><dd>ATMACA flight mode with self-levelling and altitude hold.</dd></div>
+<div><dt>Normalized samples</dt><dd>Flight data converted from the decoder output into the fixed format of the analysis (10 Hz); also the CSV format used to test the analysis without the drone.</dd></div>
+<div><dt>Override (cancel)</dt><dd>Owner's action that stops an automatic battery or fence intervention (UC-13).</dd></div>
+<div><dt>Pilot profile</dt><dd>Transmitter model (Owner or Guest) that defines which switches are active.</dd></div>
+<div><dt>Position hold</dt><dd>Function that keeps the drone at a fixed horizontal position using GNSS.</dd></div>
+<div><dt>Release boundary</dt><dd>Inner boundary (R − m, H − m) at which a fence return ends and control is returned.</dd></div>
+<div><dt>Return altitude</dt><dd>Minimum altitude of every return: the fence-return altitude in guest sets and the RTH altitude in owner sets; a drone that is higher keeps its altitude.</dd></div>
+<div><dt>Return cost (k)</dt><dd>Estimated charge needed per metre of return flight, in mAh/m.</dd></div>
+<div><dt>Safety observer</dt><dd>Team member who keeps the drone in direct sight while the pilot wears goggles.</dd></div>
+<div><dt>Safety parameter set</dt><dd>Named, versioned group of safety parameters from which a configuration script is generated.</dd></div>
+<div><dt>Sport mode</dt><dd>ATMACA flight mode without assistance (acro), for the owner only.</dd></div>
+<div><dt>Sticky (latch)</dt><dd>Logic-condition behaviour that keeps an action active until a release condition occurs.</dd></div>
+<div><dt>Synthetic data</dt><dd>Demo data and flights imported in the normalized CSV format; shown with a tag and never counted for the success criteria.</dd></div>
+<div><dt>T(d)</dt><dd>Battery-RTH threshold as a function of the distance to home: C·(1 − r) − L − k·d.</dd></div>
+<div><dt>Test objective</dt><dd>Goal of a test session: a success criterion or a free task, marked passed or failed.</dd></div>
+<div><dt>Test session</dt><dd>Planned field test with objectives, conditions, observer and the flights performed.</dd></div>
+<div><dt>Trackback</dt><dd>RTH behaviour in which the drone first retraces its recent path before flying straight home.</dd></div>
+</dl>

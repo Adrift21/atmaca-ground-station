@@ -1,0 +1,58 @@
+<h1 id="ch4">4. Other Analysis Elements</h1>
+<h2 id="s4-1">4.1. Risks and Alternatives</h2>
+<p>Table 41 lists the main risks identified during the analysis, with their likelihood, their effect on the project and the
+alternative (B) plan. Risks are reviewed weekly as part of WP1.</p>
+<table class="grid">
+<caption>Table 41. Risks.</caption>
+<thead><tr><th style="width:23%">Risk</th><th style="width:9%">Likelihood</th><th style="width:17%">Effect on the project</th><th>B plan summary</th></tr></thead>
+<tbody>
+<tr><td>R1. Crash during testing damages the aircraft</td><td>Medium</td><td>High: repair cost and lost test days</td><td>Staged tests at low altitude over grass, conservative limits in early flights, spare propellers and arms. If a major part fails, continue the ground-station work with existing logs and re-test after repair.</td></tr>
+<tr><td>R2. GNSS or compass disturbed by the video transmitter or power wiring</td><td>Medium</td><td>High: poor position hold, unreliable RTH and fence</td><td>GPS mounted on a mast away from the O4 Pro, twisted power leads, compass calibration on site, satellite-count check before arming. If it persists, relocate the GPS and reduce the video power for tests.</td></tr>
+<tr><td>R3. DJI O4 Pro OSD or arming issues with INAV</td><td>Medium</td><td>Medium: OSD warnings missing</td><td>Use firmware versions known to work and the INAV workaround setting for O4 [12]. As a backup, rely on transmitter telemetry and voice alerts (UC-07, 7.1).</td></tr>
+<tr><td>R4. Logic conditions for battery RTH, fence or override behave unexpectedly</td><td>Medium (lowered)</td><td>High: safety functions not proven</td><td>Every generated script is flown in INAV SITL against a scripted simulator (arming, fence descent, combined breach, link loss) and checked on the bench before flight; first flights with small limits at low altitude with the owner holding the cancel switch. If the logic remains unreliable, use INAV's native Geozones and voltage warnings with manual RTH, and report the limitation.</td></tr>
+<tr><td>R5. Weather (rain, wind, cold) in November–January limits flight tests</td><td>High</td><td>Medium: delays in WP6</td><td>Two-week buffer in December, testing on any calm day, bench and SITL work on bad days. The test matrix is prioritised so that mandatory criteria are measured first.</td></tr>
+<tr><td>R6. Component delivery delay or defective part</td><td>Medium</td><td>Medium: delays WP2</td><td>Order in early October from local suppliers; inspect on arrival. Learn INAV on an existing flight controller and in SITL while waiting.</td></tr>
+<tr><td>R7. Ground-station scope too large for members new to ABP and Blazor</td><td>Low (lowered)</td><td>Medium: incomplete features</td><td>Priorities by use case, core features first, weekly code reviews and pair programming with the owner. Low-priority features (UC-21, UC-25) are dropped if needed.</td></tr>
+<tr><td>R8. Log format changes between INAV versions</td><td>Low</td><td>Medium: decoding or metric errors</td><td>Pin the firmware and decoder versions and keep reference logs in the test suite. As a fallback, import flights in the normalized CSV format of the analysis.</td></tr>
+<tr><td>R9. No suitable flying field or registration delay</td><td>Low</td><td>High: no outdoor tests</td><td>Register the drone and pilots early (WP1) and select a field outside prohibited zones. As an alternative, use a model-aircraft club field.</td></tr>
+<tr><td>R10. LiPo fire or injury</td><td>Low</td><td>High: safety incident</td><td>Safety procedures (Section 3.3), LiPo bag, smoke stopper, first-aid kit, observers. Any incident stops testing until the cause is analysed.</td></tr>
+<tr><td>R11. Drone knowledge concentrated in one member</td><td>Medium</td><td>High: single point of failure</td><td>Simulator training for all members, documented configuration (NFR-S1), members act as observers and analysts in every test. The ground station and analysis can continue without the owner.</td></tr>
+<tr><td>R12. Column names of the decoder output unknown until the first bench log</td><td>Medium</td><td>Medium: SC-9 and the analysis of real logs delayed</td><td>All decoder-specific knowledge sits in one mapping class behind the normalized sample format; the analysis is tested with synthetic flights of known ground truth. The mapping is written from the first bench log right after the assembly (WP2), which also verifies that blackbox-tools 9.0.0 decodes INAV 9.1.0 logs; otherwise a newer build of the decoder is used.</td></tr>
+</tbody></table>
+
+<h2 id="s4-2">4.2. Project Plan</h2>
+<p>The project runs from 1 October 2026 to the last week of January 2027 and is organised into seven work packages
+(Table 42). Compared with the plan in the project proposal, the requirements analysis added transmitter profiles,
+current-sensor calibration, verification of the logic in SITL and on the bench, separate backend and user-interface work
+packages for the ground station, a deployment task and the RAD milestone. Tasks refer to the use cases of Chapter 3.
+Figure 26 shows the extended Gantt chart and Table 43 the milestones.</p>
+<table class="grid">
+<caption>Table 42. Work packages.</caption>
+<thead><tr><th style="width:16%">Work package</th><th style="width:22%">Dates and people</th><th>Tasks</th><th style="width:21%">Deliverables</th></tr></thead>
+<tbody>
+<tr><td><b>WP1</b> Project management, requirements and compliance</td><td>1 Oct 2026 – 29 Jan 2027; Kaan Emre Evci (leader), Umut Can Ünlü, Ali Yağmur Demirel</td><td>1.1 Requirements elicitation and RAD (all use cases); 1.2 procurement and budget tracking; 1.3 SHGM registration and flying field (NFR-L1, L2); 1.4 weekly progress and risk review.</td><td>D1.1 RAD with Visual Paradigm models and navigable mock-ups (16 Oct 2026); D1.2 SHGM registration records; D1.3 progress and risk log</td></tr>
+<tr><td><b>WP2</b> Air vehicle build and bring-up</td><td>12 Oct – 15 Nov 2026; Kaan Emre Evci (leader), Ali Yağmur Demirel (build documentation)</td><td>2.1 wiring and UART plan; 2.2 assembly and soldering, smoke-stopper test; 2.3 INAV setup and bench tests (UC-02); 2.4 video and OSD integration (UC-07); 2.5 current-sensor calibration (NFR-R4); 2.6 first flights (UC-03, UC-05).</td><td>D2.1 wiring diagram and build log; D2.2 flight-ready air vehicle; D2.3 bench and first-flight checklists</td></tr>
+<tr><td><b>WP3</b> Flight modes and safety logic</td><td>9 Nov – 13 Dec 2026; Kaan Emre Evci (leader), Umut Can Ünlü (consistency with the script generator)</td><td>3.1 transmitter profiles (UC-01); 3.2 flight modes and PID tuning (UC-04 – UC-06); 3.3 RTH, trackback and failsafe (UC-08 – UC-10); 3.4 battery RTH logic (UC-11); 3.5 geofence and override logic (UC-12, UC-13); 3.6 SITL and bench verification (NFR-R7).</td><td>D3.1 configuration package; D3.2 readable logic-condition specification; D3.3 guest guide and switch card</td></tr>
+<tr><td><b>WP4</b> Ground station backend and database</td><td>19 Oct – 20 Dec 2026; Umut Can Ünlü (leader), Kaan Emre Evci (architecture review)</td><td>4.1 architecture and domain model; 4.2 accounts and pilots (UC-15 – UC-17); 4.3 log upload and decoding (UC-18, UC-19); 4.4 events and metric engine with reference logs (NFR-S3); 4.5 parameter sets and script generator (UC-23, UC-24); 4.6 deployment: Docker Compose, cloud VM and daily backups (NFR-K2, NFR-R8).</td><td>D4.1 backend services and database; D4.2 metric engine with test suite; D4.3 script generator; D4.4 deployed ground station</td></tr>
+<tr><td><b>WP5</b> Ground station web interface and analytics</td><td>26 Oct – 20 Dec 2026; Ali Yağmur Demirel (leader), Umut Can Ünlü</td><td>5.1 layout and navigation; 5.2 flights list and upload (UC-18); 5.3 flight analysis view (UC-20); 5.4 dashboard and test sessions (UC-22); 5.5 parameter editor and script view (UC-23, UC-24); 5.6 comparison and export if time permits (UC-21, UC-25).</td><td>D5.1 web user interface; D5.2 usability walkthrough with the team and one guest</td></tr>
+<tr><td><b>WP6</b> Flight testing and evaluation</td><td>12 Oct 2026 – 3 Jan 2027; Kaan Emre Evci (leader), Umut Can Ünlü, Ali Yağmur Demirel (observers, recorders)</td><td>6.1 simulator training (R11); 6.2 test plan and checklists from SC-1 – SC-10; 6.3 navigation tests (SC-2 – SC-4); 6.4 safety-logic tests (SC-5 – SC-7); 6.5 final test campaign (SC-1 – SC-10); 6.6 bug fixing and weather buffer.</td><td>D6.1 test plan; D6.2 test-session records and metrics; D6.3 flight videos</td></tr>
+<tr><td><b>WP7</b> Documentation and dissemination</td><td>16 Nov 2026 – 29 Jan 2027; Ali Yağmur Demirel (leader), Kaan Emre Evci, Umut Can Ünlü</td><td>7.1 thesis written alongside the work, completed by 15 Jan 2027; 7.2 build guide, guest guide and demo videos; 7.3 poster and presentation; 7.4 final presentation with a live ground-station demo.</td><td>D7.1 thesis; D7.2 guides and videos; D7.3 poster and presentation</td></tr>
+</tbody></table>
+<figure class="w85"><img src="figures/fig26-gantt.png" alt=""><figcaption>Figure 26. Extended Gantt chart of the project by work package.</figcaption></figure>
+<table class="grid keep">
+<caption>Table 43. Milestones.</caption>
+<thead><tr><th>#</th><th>Milestone</th><th>Date</th><th>Verification</th></tr></thead>
+<tbody>
+<tr><td>M1</td><td>RAD submitted</td><td>16 Oct 2026</td><td>RAD, Visual Paradigm models and mock-ups uploaded</td></tr>
+<tr><td>M2</td><td>Air vehicle assembled and bench-tested</td><td>8 Nov 2026</td><td>Bench checklist passed</td></tr>
+<tr><td>M3</td><td>First hover</td><td>10 Nov 2026</td><td>Stable hover in visual line of sight</td></tr>
+<tr><td>M4</td><td>Navigation functions verified</td><td>6 Dec 2026</td><td>SC-2, SC-3, SC-4 measured</td></tr>
+<tr><td>M5</td><td>Ground station core features complete</td><td>13 Dec 2026</td><td>UC-15 – UC-20, UC-22 – UC-24 working on test logs</td></tr>
+<tr><td>M6</td><td>Final test campaign completed</td><td>20 Dec 2026</td><td>All mandatory criteria measured</td></tr>
+<tr><td>M7</td><td>Completed thesis to supervisor</td><td>15 Jan 2027</td><td>Thesis submitted</td></tr>
+<tr><td>M8</td><td>Final presentation and demonstration</td><td>Last week of Jan 2027</td><td>Presentation delivered</td></tr>
+</tbody></table>
+<p><b>Status at version 2.0 (October 2026).</b> The ground-station features of M5 work on synthetic flights with known ground
+truth, together with the deployment package and the script template for INAV 9.1, which was verified in INAV SITL. The
+assembly of the air vehicle is expected around 26 October 2026, before M2. The decoder mapping (R12) and the measurements
+of SC-9, NFR-P5 and NFR-P6 on the deployment server follow the first bench log; the milestones are unchanged.</p>

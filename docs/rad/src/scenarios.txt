@@ -1,0 +1,128 @@
+# Scenarios of RAD 2.0 (rendered by build.js); one "step:" line per step.
+
+== SCN-01 Elif's first flight in the park
+table: 32
+uc: UC-01, UC-02, UC-04, UC-07, UC-12, UC-08
+description: A guest with no flying experience flies ATMACA in Easy mode, goes beyond the 50 m fence once, is brought back automatically, keeps flying and lands with the landing button.
+actors: kaan: Owner Pilot; elif: Guest Pilot; umut: safety observer (not an actor). Interfaces: TX15 transmitter (ATMACA-GUEST profile), DJI Goggles N3 with OSD.
+initial: Parameter set "Guest – Park" (R = 50 m, H = 30 m, m = 15 m, fence-return altitude 12 m, Easy climb rate 1 m/s) is loaded on the drone. Open meadow, wind about 8 km/h. Battery fully charged. elif received the one-page guest briefing.
+step: kaan selects ATMACA-GUEST on the transmitter; the transmitter says "Guest mode".
+step: kaan connects the battery; after 40 s the OSD shows 14 satellites and "READY".
+step: elif puts on the goggles; umut stands next to her and watches the drone directly.
+step: elif flips SA; the drone arms, stores the home point and the OSD shows "GUEST · EASY".
+step: elif pushes the throttle up; the drone climbs to 6 m and stops when she centres the stick.
+step: elif flies forward and lets go of the sticks; the drone brakes and hovers. She repeats this a few times and yaws to look around.
+step: Excited, elif keeps the pitch stick forward. At 50 m from home, the OSD shows "FENCE" and the transmitter says "Fence".
+step: The drone stops responding to her stick, climbs to 12 m and flies back towards home on its own.
+step: At 35 m from home, the drone stops and hovers; the OSD shows "EASY" again and elif continues flying.
+step: After 7 minutes, elif presses SE; the drone descends at 1 m/s and touches down 1 m from the point where she pressed the button; the motors stop.
+post: The drone is landed and disarmed. The log contains one fence breach and release event; elif has completed a safe first flight.
+alt: If elif had pressed SE during the fence return (step 8), the drone would have landed in place (UC-12, alternative 12.2).
+
+== SCN-02 Signal lost behind the poplar trees
+table: 33
+uc: UC-10, UC-09, UC-07
+description: The radio link is lost while the owner flies behind a row of trees; ATMACA returns along its outbound path and the owner regains control when the link comes back.
+actors: kaan: Owner Pilot; ali: safety observer. Interfaces: TX15 (ATMACA-OWNER), goggles, OSD.
+initial: Owner profile and set "Owner – Field", Normal mode. Failsafe procedure RTH, trackback distance 300 m, RTH altitude 30 m. The drone is 260 m from home at 18 m altitude behind a row of poplar trees.
+step: The trees block the 2.4 GHz link; link quality on the OSD drops and the video breaks up.
+step: After 0.5 s without valid frames, ATMACA enters failsafe, levels the drone and shows "FAILSAFE RTH".
+step: ATMACA climbs from 18 m to 30 m, which clears the trees.
+step: ATMACA flies its recorded path backwards and comes out from behind the trees.
+step: At 120 m from home, the link is restored; the transmitter says "Telemetry recovered".
+step: kaan moves the sticks; ATMACA leaves failsafe and returns control in Normal mode (SB position).
+step: kaan flies home and lands manually.
+post: The drone is landed. The ground station later shows the failsafe event, the trackback segment and the time until control was regained.
+alt: If the link had not returned, ATMACA would have flown home and landed by itself (UC-09 steps 5–7).
+
+== SCN-03 The far-away battery return
+table: 34
+uc: UC-11, UC-09
+description: During the long-distance test, the battery threshold is reached early because the drone is far away. ATMACA returns on its own and lands with the reserve intact.
+actors: kaan: Owner Pilot; umut: safety observer. Interfaces: TX15, goggles, OSD.
+initial: Parameter set "Owner – Field": C = 3000 mAh, r = 20 %, L = 150 mAh, k = 0.9 mAh/m. Normal mode, 320 m from home, 1,900 mAh used.
+step: ATMACA computes T(320 m) = 3000 × 0.8 − 150 − 0.9 × 320 = 1,962 mAh.
+step: The consumption reaches 1,962 mAh; the OSD flashes "RTH LOW BATT" and the transmitter says "Battery return".
+step: kaan keeps the sticks centred; after 5 s, ATMACA latches the battery return and engages RTH.
+step: ATMACA climbs to 30 m, flies home and lands at 1 m/s 2 m from the take-off point.
+step: ATMACA disarms; the OSD shows 2,380 mAh used.
+step: At home, the charger puts 2,420 mAh back into the battery, which confirms the current-sensor calibration within 2 %.
+post: The drone landed with about 600–620 mAh (≥ 20 %) remaining. Success criterion SC-5 is evaluated from this flight in the ground station.
+alt: At 100 m from home the same flight would have been allowed to continue until 2,160 mAh, because the return would cost less.
+
+== SCN-04 A GPS glitch near the fence
+table: 35
+uc: UC-12, UC-13
+description: During a fence test with the Owner profile, a GNSS glitch makes the home distance jump above the radius. The drone starts a fence return that the owner cancels.
+actors: kaan: Owner Pilot; ali: safety observer. Interfaces: TX15 (ATMACA-OWNER), OSD.
+initial: Owner profile and an owner parameter set with R = 50 m, SC = FENCE ON, Easy mode; the drone hovers 42 m from home next to a metal hangar roof.
+step: The GNSS position jumps; the OSD home distance shows 58 m for more than 1 s.
+step: ATMACA latches the breach and starts flying towards home; the OSD shows "FENCE".
+step: ali confirms by direct sight that the drone did not move away; kaan concludes that the trigger was false.
+step: kaan moves SC to CANCEL; ATMACA releases the RTH channel and returns to Easy mode; the OSD shows "AUTO OFF".
+step: kaan moves the drone away from the hangar; the satellite count recovers.
+step: kaan lands, then moves SC back to FENCE ON; the automatic checks are active again.
+post: The false trigger and the cancel are visible as events in the log; the team adds a note to the test session.
+alt: With the Guest profile or a guest parameter set, the cancel position would not be available. The guest would instead stop the return with the landing button (UC-12, alternative 12.2).
+
+== SCN-05 Lost in the wheat field
+table: 36
+uc: UC-14, UC-18
+description: After a low-altitude crash out of sight, the owner finds the drone with the last coordinates on the transmitter.
+actors: kaan: Owner Pilot; umut: safety observer. Interfaces: TX15 telemetry screen, phone map app.
+initial: Sport mode, low pass over a wheat field 180 m away; the drone clips the crop and the video freezes.
+step: kaan flips SA to DISARM and notes the time.
+step: kaan opens the telemetry screen, which shows the last coordinates (41.17142 N, 29.60318 E).
+step: kaan types the coordinates into the phone map app; kaan and umut walk to the point.
+step: The drone is found 6 m from the coordinates with one broken propeller.
+step: kaan disconnects the battery and replaces the propeller.
+step: Back home, umut downloads the log and uploads it to the ground station.
+post: The drone is recovered; the crash cause (low altitude in Sport mode) is documented in the test session.
+alt: If telemetry had been lost earlier, kaan would have read the coordinates from the last seconds of the goggles' recording (alternative 14.1).
+
+== SCN-06 Was the new PID tune better?
+table: 37
+uc: UC-15, UC-18, UC-19, UC-20, UC-21
+description: An analyst uploads the logs of a hover test before and after PID tuning and compares the position-hold drift.
+actors: ali: Analyst. Interfaces: ground-station web interface, Blackbox Decoder, Map Tile Service.
+initial: Test session "PosHold tuning #2" exists. Two log files from the same day are on ali's computer: LOG00007.TXT (before tuning) and LOG00009.TXT (after tuning).
+step: ali logs in and opens the Flights page.
+step: ali uploads LOG00007.TXT, selects pilot kaan, battery B2 and the test session; the parameter set stays "Automatic".
+step: The ground station decodes the file in 14 s, finds one flight of 8 min 12 s and computes the metrics: hover drift 1.9 m RMS, 3.6 m maximum, "FAIL" against SC-2.
+step: ali uploads LOG00009.TXT; the result is 1.2 m RMS and 2.4 m maximum, "PASS".
+step: ali opens the second flight; the map shows the hover segment and the drift chart.
+step: ali ticks both flights and selects "Compare"; the table shows −37 % RMS drift.
+step: ali overlays the horizontal-deviation charts aligned to the start of the hover segment and saves the comparison as a note in the test session.
+post: Both flights are stored with metrics; the test session records that SC-2 passed after tuning.
+alt: If LOG00007.TXT had been uploaded twice, the ground station would have detected the duplicate checksum and offered to open the existing flight (18.0.E1).
+
+== SCN-07 Preparing the guest set for the family picnic
+table: 38
+uc: UC-23, UC-24
+description: The administrator creates a stricter guest parameter set, has the return cost estimated from logs, fixes a validation error and generates the INAV script.
+actors: kaan: Administrator. Interfaces: ground-station web interface; INAV Configurator (outside the system).
+initial: Six analysed flights with RTH segments exist for batteries of 3000 mAh.
+step: kaan copies the set "Guest – Park" and names it "Guest – Picnic".
+step: kaan sets R = 40 m, H = 20 m, m = 10 m, Easy speed 4 m/s and climb rate 1 m/s, and fence-return altitude 30 m.
+step: kaan selects "Suggest k"; the ground station proposes k = 0.88 mAh/m from 6 flights, and kaan accepts it.
+step: kaan saves; the ground station rejects the set: "Fence-return altitude (30 m) must be lower than H − m (20 − 10 = 10 m) for a guest set."
+step: kaan changes the fence-return altitude to 8 m and saves; the set is stored as version 1.
+step: kaan selects "Generate script" and chooses the drone ATMACA-1, INAV 9.1 and the first free slot 10.
+step: The ground station shows the script with explanations, for example "LC 11: LC 10 for 1.0 s: horizontal breach".
+step: kaan downloads the script, pastes it into the INAV CLI and saves; the flight controller reboots.
+step: With propellers removed, kaan checks on the bench that the logic conditions and settings are as expected.
+post: The drone carries the new guest configuration; the ground station records which script was generated for ATMACA-1, by whom and when, and evaluates later flights with "Guest – Picnic" version 1.
+alt: If fewer than three suitable flights had existed, the ground station would have kept the default k (23.0.E2).
+
+== SCN-08 The log of the crash flight
+table: 39
+uc: UC-18, UC-19
+description: The log of the flight in SCN-05 ends abruptly because power was cut at the crash; the ground station analyses the readable part and warns about the missing data.
+actors: umut: Analyst. Interfaces: ground-station web interface, Blackbox Decoder.
+initial: LOG00012.TXT downloaded from the flight controller after SCN-05.
+step: umut uploads LOG00012.TXT and links it to the test session and to pilot kaan.
+step: The decoder reports corrupted frames at the end of the file but returns 97 % of the frames.
+step: The ground station analyses the readable part, marks the flight "Analyzed with warnings – 3 % frames lost" and shows the path up to 0.4 s before impact.
+step: umut adds the note "crop strike in Sport mode at 1.5 m AGL" and tags the flight "crash".
+post: The flight is available for the crash investigation, with its data-quality warning.
+alt: If the file were completely unreadable, the status would be "Failed" and the original file would be kept for a later retry (19.0.E1).

@@ -1,0 +1,83 @@
+<h1 id="ch3">3. Proposed System</h1>
+<p>This chapter documents the results of the requirements elicitation and analysis of ATMACA. The requirements were elicited
+from (i) the owner's experience with earlier FPV builds, (ii) the owner's goal of letting friends and family members without
+flying experience fly the drone safely, (iii) the documentation of INAV, ExpressLRS, EdgeTX and the DJI O4 system, (iv) the
+Turkish UAV regulation SHT-İHA [8], and (v) the course requirement for a complex system with a user interface, web services,
+a database and external hardware. In version 2.0 they were refined with the INAV 9.1.0 source code and INAV SITL, in which
+every generated configuration was flown against a scripted simulator.</p>
+
+<h2 id="s3-1">3.1. Overview</h2>
+<p>ATMACA is made up of two cooperating subsystems (Figure 1).</p>
+<p>The <b>air vehicle</b> is a 6-inch quadcopter of about 1 kg. The pilot controls it with a RadioMaster TX15 transmitter
+over a 2.4 GHz ExpressLRS link and watches the live digital video with the INAV OSD in DJI Goggles N3. The flight controller
+runs INAV 9.1.0. It fuses gyroscope, accelerometer, barometer, GNSS and compass data to estimate the attitude and position of
+the drone. It executes the selected flight mode and evaluates ATMACA's safety logic every control cycle: failsafe on link
+loss, distance-aware battery RTH, guest geofence, critical-voltage landing, landing button and override. All flight data is
+recorded in a blackbox log on the onboard flash memory. The transmitter holds two profiles (Owner and Guest) that decide
+which switches are active and which channel values reach the drone.</p>
+<p>The <b>ground station</b> is a web application used after flights and between test sessions. Analysts upload the
+blackbox logs. The ground station decodes them with the external INAV blackbox decoder, stores flights, samples, events
+and metrics in a PostgreSQL database, and presents them as maps, charts and pass/fail metrics. Administrators maintain
+versioned safety parameter sets (fence radius and altitude, battery reserve, return-cost factor, return altitudes, speed
+limits). The ground station validates these sets and converts them into INAV CLI scripts, which are pasted into the INAV
+Configurator to update the drone. Data therefore flows in both directions: from the drone to the ground station as logs,
+and from the ground station back to the drone as configuration.</p>
+<p>The two mechanisms complement each other. The transmitter profile decides which functions the person holding the
+transmitter may use: modes, cancel position and fence switch. The safety parameter set loaded on the drone decides the
+numerical limits: fence size, return altitude, speed limits and battery reserve. Before a session with guests, the
+administrator loads a guest-type parameter set (UC-24); for owner sessions, an owner-type set. The ground station
+remembers which set version was last generated for the drone and evaluates each flight with the set that was loaded at the
+time of the flight.</p>
+<figure class="w100"><img src="figures/fig01-context.png" alt=""><figcaption>Figure 1. System context and high-level architecture of ATMACA.</figcaption></figure>
+<p>The hardware of the air vehicle was selected before the analysis phase and checked for mechanical and electrical
+compatibility (Table 3). The estimated take-off weight of 0.95–1.0 kg places ATMACA in the SHGM HA0 class (500 g – 4 kg)
+[8].</p>
+<table class="grid keep">
+<caption>Table 3. Hardware components of the ATMACA air vehicle.</caption>
+<thead><tr><th style="width:24%">Function</th><th style="width:38%">Component</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Frame</td><td>GEPRC GEP-Vapor-D6 (O4 Pro version), 6-inch</td><td>Integrated mount for the O4 Pro camera; GPS mount added</td></tr>
+<tr><td>Motors</td><td>GEPRC SPEEDX2 2407E 1750KV × 4</td><td>Sized for 6S and 6-inch propellers</td></tr>
+<tr><td>Flight controller + ESC</td><td>GEPRC TAKER F405 BLS 60A V2 stack</td><td>F405 FC with barometer and blackbox flash; 60 A 4-in-1 ESC with current sensor</td></tr>
+<tr><td>GNSS + compass</td><td>GEP-M10-DQ</td><td>M10 multi-constellation receiver with magnetometer</td></tr>
+<tr><td>Propellers</td><td>HQProp 6x3.5x3 (3 sets)</td><td>Spares for crash recovery</td></tr>
+<tr><td>Digital video</td><td>DJI O4 Air Unit Pro + DJI Goggles N3 (64 GB microSD)</td><td>INAV OSD via MSP DisplayPort; DVR recording</td></tr>
+<tr><td>Radio link</td><td>RadioMaster TX15 M2 (EdgeTX) + RadioMaster RP3 V2</td><td>ExpressLRS 2.4 GHz; telemetry to the transmitter</td></tr>
+<tr><td>Battery</td><td>Masterflight 6S 3000 mAh 80C, XT60</td><td>445 g; nominal capacity used in battery RTH</td></tr>
+<tr><td>Charging and safety</td><td>iMAX B6 80 W charger, LiPo bag, smoke stopper</td><td>Smoke stopper used at first power-up</td></tr>
+</tbody></table>
+<p>The ground station is a Blazor Server application built on the ABP Framework. It uses Entity Framework Core with
+PostgreSQL and runs INAV's <code>blackbox_decode</code> tool (blackbox-tools 9.0.0) as an external process [15]. Leaflet
+with OpenStreetMap tiles is used for maps [16][17] and uPlot for charts [19]. The application, the decoder, the database, a
+shared map-tile cache, an HTTPS proxy and a backup service are packaged with Docker Compose and deployed on a Linux cloud
+virtual machine in a data centre in Turkey for the demonstration.</p>
+<p><b>Stakeholders.</b> Table 4 lists the stakeholders and their main concerns. Stakeholders who interact with the system
+directly appear as actors in the use case model (Table 5).</p>
+<table class="grid keep">
+<caption>Table 4. Stakeholders of ATMACA.</caption>
+<thead><tr><th style="width:27%">Stakeholder</th><th style="width:33%">Role / interest</th><th>Main concerns</th></tr></thead>
+<tbody>
+<tr><td>Owner pilot (Kaan Emre Evci)</td><td>Builds, configures and flies the drone; administrator of the ground station</td><td>Full performance, reliable safety functions, consistent configuration, protection of an expensive aircraft</td></tr>
+<tr><td>Guest pilots (friends, family)</td><td>Fly occasionally with no experience</td><td>Simple controls, a drone that cannot fly away, a safe and enjoyable first flight</td></tr>
+<tr><td>Project team (Umut Can Ünlü, Ali Yağmur Demirel)</td><td>Develop the ground station, analyse logs, act as safety observers and test recorders</td><td>Efficient analysis, repeatable tests, clear records</td></tr>
+<tr><td>Supervisor and evaluation committee</td><td>Assess the project</td><td>Evidence that requirements and success criteria are met</td></tr>
+<tr><td>Bystanders and property owners</td><td>People near the flying area</td><td>Physical safety, privacy, noise</td></tr>
+<tr><td>SHGM</td><td>Civil aviation regulator</td><td>Registration and compliance with SHT-İHA flight rules</td></tr>
+</tbody></table>
+<table class="grid">
+<caption>Table 5. Actors of the ATMACA use case model.</caption>
+<thead><tr><th style="width:19%">Actor</th><th style="width:15%">Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Pilot</td><td>Human (abstract)</td><td>Any person controlling the air vehicle with the transmitter. Generalisation of Owner Pilot and Guest Pilot.</td></tr>
+<tr><td>Owner Pilot</td><td>Human</td><td>Experienced pilot who owns the drone. Uses the Owner profile with all flight modes and can override automatic interventions. Also acts as Administrator of the ground station.</td></tr>
+<tr><td>Guest Pilot</td><td>Human</td><td>Inexperienced pilot flying with the Guest profile, locked to Easy mode with the geofence active. Always flies next to the owner and a safety observer.</td></tr>
+<tr><td>GNSS</td><td>External system</td><td>Satellite navigation constellations (GPS, Galileo, GLONASS, BeiDou) received by the M10 module; provide position and velocity.</td></tr>
+<tr><td>Analyst</td><td>Human</td><td>Registered ground-station user (team member) who uploads and analyses flight logs and records test sessions.</td></tr>
+<tr><td>Administrator</td><td>Human</td><td>Ground-station user with all Analyst rights who also manages users, pilots, safety parameter sets, configuration scripts and the settings of the ground station. Specialisation of Analyst.</td></tr>
+<tr><td>Blackbox Decoder</td><td>External system</td><td>INAV <code>blackbox_decode</code> command-line tool that converts binary blackbox logs to CSV/GPX files [15].</td></tr>
+<tr><td>Map Tile Service</td><td>External system</td><td>OpenStreetMap tile server that provides map images for flight paths [17], reached through the tile cache of the ground station.</td></tr>
+<tr><td>E-mail Server</td><td>External system</td><td>SMTP server set up by an Administrator; delivers password reset links (UC-15). Optional: without it, passwords are reset by an Administrator.</td></tr>
+</tbody></table>
+<p>A safety observer (a team member) is present at every flight to keep the drone in direct visual line of sight while the
+pilot wears goggles. The observer does not interact with the system and is therefore not modelled as an actor, but appears
+in the scenarios.</p>

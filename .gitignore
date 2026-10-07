@@ -294,3 +294,6 @@ __pycache__/
 
 # Serilog files (Logs/logs.txt), wherever a project or tool is started from
 Logs/
+
+# RAD build output (docs/rad/build.js)
+docs/rad/out/

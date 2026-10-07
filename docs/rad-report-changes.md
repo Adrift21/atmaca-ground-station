@@ -1,9 +1,10 @@
 # Report changes (RAD text)
 
-Decisions taken in October 2026 on behalf of the team that the current RAD (docs/RAD.pdf, version 1.0) does not
-describe, or describes differently. For each one: where it is in the RAD, the current text, the proposed text and why.
-The RAD source (Word/LaTeX) is not in this repository, so the changes are proposed here and have to be applied in the
-source; page numbers refer to RAD.pdf. Background and the full list of differences: docs/rad-deviations.md.
+**Applied in RAD version 2.0** (docs/RAD.pdf, built from docs/rad; see its Appendix A). Kept as the record of the
+decisions taken in October 2026 on behalf of the team that RAD version 1.0 (docs/RAD-v1.0.pdf) does not describe, or
+describes differently. For each one: where it is in the RAD, the current text, the proposed text and why.
+The source of version 1.0 (LibreOffice) is not in this repository; version 2.0 was rewritten in docs/rad and contains
+these texts. Page numbers refer to RAD-v1.0.pdf. Background and the full list of differences: docs/rad-deviations.md.
 
 | # | RAD place (page) | Change | Related |
 |---|---|---|---|
